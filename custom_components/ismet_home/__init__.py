@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import time
 from typing import Any
 
 import voluptuous as vol
@@ -24,6 +25,13 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 from datetime import timedelta
 
+from . import cycle as CY
+from . import cycle_ha as CYH
+from . import energy_import as EI
+from . import estimates as EST
+from . import learn as LRN
+from . import lovres as LOVRES
+from . import pool as POOL
 from . import pets as P
 from . import safety as SF
 from . import snooze as SZ
@@ -36,6 +44,7 @@ from .const import (
     MAX_CONFIG_BYTES,
     PANEL_ELEMENT,
     PANEL_URL,
+    SIGNAL_EST,
     SIGNAL_PETS,
     SIGNAL_TICK,
     SIGNAL_UPDATE,
@@ -50,8 +59,16 @@ _LOGGER = logging.getLogger(__name__)
 # Empty config means "build the default layout from the home's areas" (done in the browser, src/defaults.js).
 # pets / feed: feeding reminders (pets.py); older stored data simply has none
 # twins / walls: backup control and wall switches (twins.py)
-DEFAULT_DATA: dict[str, Any] = {"version": 1, "settings": {}, "tabs": [], "profiles": {}, "pets": {}, "feed": {}, "twins": {}, "walls": [], "snoozes": {}}
+# estimates / ecats: energy devices (measured and virtual) and categories (estimates.py, sensor.py)
+# energy_solar_src: the solar statistic the dashboard put into the energy settings; learn_avg: long averages running (learn.py)
+# cycles: the appliance cycle trackers' state (cycle_ha.py; the settings themselves are in estimates[id].cycle)
+DEFAULT_DATA: dict[str, Any] = {"version": 1, "settings": {}, "tabs": [], "profiles": {}, "pets": {}, "feed": {}, "twins": {}, "walls": [], "snoozes": {}, "estimates": {}, "ecats": [], "energy_solar_src": "", "energy_grid_src": "", "learn_avg": {}, "cycles": {}}
 PLATFORMS = ["sensor", "button"]
+# v0.32: what the screens get. learn_avg (the running measurements, with every step) stays on the server: the admin page
+# asks for it with learn_status. revs: a counter per key, so a save made on an older copy is turned down (ws_set).
+PRIVATE_KEYS = ("learn_avg", "cycles")
+SET_KEYS = ("settings", "tabs", "profiles", "pets", "twins", "walls", "estimates", "ecats")
+LEARN_SAVE_S = 60.0   # a running light measurement is written to disk at most this often (it was every step)
 
 
 class PanelData:
@@ -64,6 +81,24 @@ class PanelData:
         self._feeder_at: dict[str, Any] = {}   # pet id → last time the feeder service ran (in memory)
         self.twins = TW.Twins(hass, lambda: self.data, self._fallback_used)
         self.snooze = SZ.Snoozer(self)
+        self.learning = LRN.Learning(hass, None, self._save_learn)   # Enerji → Öğren (light runs and long averages go on after a restart)
+        self.cycles: CYH.CycleManager | None = None   # appliance cycles (bulaşık / çamaşır makinesi): set up with the entry
+        self._prefs_unsub = None
+        # key → how many times it changed since the start (in memory). Kept in hass.data so a reload of the integration
+        # does not start them again from 0: open admin pages keep their counters (a restart reconnects and reloads them)
+        self.revs: dict[str, int] = hass.data.setdefault(f"{DOMAIN}_revs", {})
+        # {"v": the season the settings had at their last change} (not a wall tablet's switch): stands in for the ssn
+        # an admin page from before 0.36 does not send (ws_set). Kept like revs, so a reload does not move it
+        self.sbase: dict[str, Any] = hass.data.setdefault(f"{DOMAIN}_sbase", {})
+        self._est_cache: tuple | None = None   # estimates(): (stored table, its size, cleaned copy)
+        self._learn_saved = 0.0                  # time.monotonic() of the last save asked for the learning runs
+        self._learn_shape: tuple = ()
+
+    def view(self) -> dict:
+        """The stored data as the screens get it."""
+        out = {k: v for k, v in self.data.items() if k not in PRIVATE_KEYS}
+        out["revs"] = dict(self.revs)
+        return out
 
     @callback
     def _fallback_used(self, eid: str, when: str) -> None:
@@ -77,11 +112,46 @@ class PanelData:
                 val = stored.get(key)
                 if isinstance(val, type(default)):
                     self.data[key] = val
+                elif val is not None:
+                    _LOGGER.warning("Stored %s is damaged (%s) and was reset", key, type(val).__name__)
+        # v0.28.5: the former browser-only energy values became real sensors; panels and records follow
+        tabs = self.data.get("tabs")
+        if tabs:
+            new = EST.migrate_ids(tabs)
+            if new != tabs:
+                self.data["tabs"] = new
+                self.store.async_delay_save(lambda: self.data, 1.0)
+        est = self.data.get("estimates")
+        if isinstance(est, dict) and any(EST.is_virtual(v) for v in est.values()):
+            self.data["estimates"] = {k: v for k, v in est.items() if not EST.is_virtual(v)}
+            self.store.async_delay_save(lambda: self.data, 1.0)
+        self.sbase.setdefault("v", (self.data.get("settings") or {}).get("season"))
+        self.learning = LRN.Learning(self.hass, self.data.get("learn_avg"), self._save_learn)
+        self.learning.resume_saved()   # yeniden başlatmayla kesilen ışık ölçümü kaldığı yerden sürer
+
+    def _save_learn(self, runs: dict) -> None:
+        """Every step of a light measurement comes here. The whole store was written to disk each time (hundreds of
+        writes per measurement); now a run that starts, ends or finishes is saved at once, steps at most every minute.
+        A restart in between goes on from the last saved step and measures the few after it again."""
+        if runs == self.data.get("learn_avg"):
+            return
+        self.data["learn_avg"] = runs
+        shape = tuple(sorted((k, str(v.get("phase") or "")) for k, v in runs.items() if isinstance(v, dict)))
+        now = time.monotonic()
+        if shape != self._learn_shape or now - self._learn_saved >= LEARN_SAVE_S:
+            self._learn_shape, self._learn_saved = shape, now
+            self.store.async_delay_save(lambda: self.data, 1.0)
 
     @callback
-    def changed(self) -> None:
+    def changed(self, *keys: str) -> None:
+        """Save and tell the screens. keys: what changed (their counters go up and only they are sent to screens that
+        take parts); none: everything."""
+        for k in keys or SET_KEYS:
+            self.revs[k] = self.revs.get(k, 0) + 1
+        if not keys or "settings" in keys:
+            self.sbase["v"] = (self.data.get("settings") or {}).get("season")
         self.store.async_delay_save(lambda: self.data, 1.0)
-        async_dispatcher_send(self.hass, SIGNAL_UPDATE, self.data)
+        async_dispatcher_send(self.hass, SIGNAL_UPDATE, self.view(), tuple(keys))
 
     # ---- feeding reminders ----
     def pets(self) -> dict:
@@ -90,6 +160,77 @@ class PanelData:
         if not isinstance(pets, dict):
             return {}
         return {pid: pet for pid, pet in pets.items() if isinstance(pid, str) and isinstance(pet, dict)}
+
+    def ecats(self) -> list:
+        c = self.data.get("ecats")
+        return [x for x in c if isinstance(x, dict) and isinstance(x.get("id"), str)] if isinstance(c, list) else []
+
+    # ---- Home Assistant energy settings: kept in step with the dashboard's devices and categories ----
+    @callback
+    def schedule_prefs(self) -> None:
+        """Debounced: several quick saves (category, then its devices) end in one update."""
+        if self._prefs_unsub:
+            self._prefs_unsub()
+        from homeassistant.helpers.event import async_call_later
+
+        async def _run(_now) -> None:
+            self._prefs_unsub = None
+            await self.async_sync_prefs()
+
+        self._prefs_unsub = async_call_later(self.hass, 2, _run)
+
+    async def async_sync_prefs(self, drop: set | None = None) -> bool:
+        """Write the dashboard's categories, devices and solar source into the energy settings.
+        drop: other statistics to take out (entries replaced by an import). Off when settings.energy.sync is false."""
+        st = self.data.get("settings") or {}
+        en = st.get("energy") if isinstance(st.get("energy"), dict) else {}
+        if en.get("sync") is False:
+            return False
+        try:
+            from homeassistant.components.energy.data import async_get_manager
+            mgr = await async_get_manager(self.hass)
+            prefs = dict(mgr.data or {})
+            owned = self.data.get("energy_solar_src")
+            ours = owned or any(str(x.get("stat_consumption", "")).startswith("sensor.lhd_") for x in prefs.get("device_consumption") or [] if isinstance(x, dict)) \
+                or any(str(x.get("stat_energy_from", "")).startswith("sensor.lhd_") for x in prefs.get("energy_sources") or [] if isinstance(x, dict))
+            ours = ours or bool(self.data.get("energy_grid_src"))
+            if not (self.estimates() or self.ecats() or EST.solar_energy_entity(st) or EST.meter_cfg(st).get("energy") or drop or ours):
+                return False
+            if drop:
+                prefs["device_consumption"] = [d for d in prefs.get("device_consumption") or [] if d.get("stat_consumption") not in drop]
+            owned_grid = self.data.get("energy_grid_src") or None
+            had = {f.get("stat_energy_from") for x in prefs.get("energy_sources") or [] if isinstance(x, dict) and x.get("type") == "grid" for f in x.get("flow_from") or []}
+            new = EST.build_prefs(prefs, self.estimates(), self.ecats(), st, owned, owned_grid)
+            # şebeke kaynağına bizim yazdığımız sayaç (önceden kullanıcının kendi yazdığı değilse)
+            mw = EST.meter_written(new, st)
+            grid_src = mw if mw and (mw not in had or mw == owned_grid) else ("" if not mw else (owned_grid or ""))
+            if (self.data.get("energy_grid_src") or "") != grid_src:
+                self.data["energy_grid_src"] = grid_src
+                self.store.async_delay_save(lambda: self.data, 1)
+            sol = EST.solar_energy_entity(st)
+            if (self.data.get("energy_solar_src") or None) != sol:   # which solar statistic is the dashboard's (taken out when it changes)
+                self.data["energy_solar_src"] = sol or ""
+                self.store.async_delay_save(lambda: self.data, 1)
+            if new["device_consumption"] == (mgr.data or {}).get("device_consumption") and new["energy_sources"] == (mgr.data or {}).get("energy_sources"):
+                return True
+            await mgr.async_update(new)
+            return True
+        except Exception as err:  # noqa: BLE001 - the energy integration may be missing; the dashboard works without it
+            _LOGGER.warning("Energy settings could not be updated: %s", err)
+            return False
+
+    def estimates(self) -> dict:
+        """The devices, without broken or virtual records. Kept until the stored table is replaced (v0.33): the sensors ask
+        about 20 times per light change and the list was rebuilt every time."""
+        est = self.data.get("estimates")
+        if not isinstance(est, dict):
+            return {}
+        hit = self._est_cache
+        if hit is not None and hit[0] is est and hit[1] == len(est):
+            return hit[2]
+        out = {k: v for k, v in est.items() if isinstance(k, str) and isinstance(v, dict) and not EST.is_virtual(v)}
+        self._est_cache = (est, len(est), out)
+        return out
 
     def rec(self, pid: str) -> dict:
         feed = self.data.get("feed")
@@ -183,7 +324,7 @@ class PanelData:
             except Exception as err:  # noqa: BLE001 - one broken pet must not stop the others
                 _LOGGER.warning("Pet %s: %s", pid, err)
         if dirty:
-            self.changed()
+            self.changed("feed")
         try:
             await self.snooze.check()
         except Exception as err:  # noqa: BLE001 - a snooze problem must not stop the feeding reminders
@@ -238,9 +379,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         # builds, so browsers that get HA's legacy build load it too.
         add_extra_js_url(hass, f"{URL_BASE}/{LOADER_FILE}?v={VERSION}")
         add_extra_js_url(hass, f"{URL_BASE}/{LOADER_FILE}?v={VERSION}", es5=True)
-        for handler in (ws_get, ws_set, ws_season, ws_subscribe, ws_info, ws_feed, ws_snooze, ws_dashboard_claim):
+        for handler in (ws_get, ws_set, ws_restore, ws_season, ws_subscribe, ws_info, ws_feed, ws_snooze, ws_dashboard_claim, ws_energy_import, ws_learn_start, ws_learn_status, ws_learn_ctl, ws_pool_lookup, ws_cycle_suggest, ws_cycle_test):
             websocket_api.async_register_command(hass, handler)
         hass.data[f"{DOMAIN}_static"] = True
+    # A page opened while Home Assistant is still starting has neither of the two above; the loader is also a
+    # dashboard resource, served from /local (GitHub #21). Never stops the setup. On every setup, not once per run:
+    # removed and added again without a restart, the row and the copy come back at once (nothing is written if unchanged).
+    _LOGGER.debug("Loader as dashboard resource: %s", await LOVRES.async_register(hass))
 
     async def _svc_feed(call) -> None:
         d = _data(hass)
@@ -283,6 +428,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     data.twins.listen()
     async_at_started(hass, data.snooze.start)
     entry.async_on_unload(async_track_time_interval(hass, data.async_tick, timedelta(minutes=1)))
+    data.cycles = CYH.CycleManager(hass, data)   # before the platforms: their entities read the trackers
+    data.cycles.start()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     if PANEL_URL not in hass.data.get("frontend_panels", {}):
         turkish = (hass.config.language or "").lower().startswith("tr")
@@ -308,9 +455,21 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if d is not None:
         d.twins.stop()
         d.snooze.stop()
+        if d.cycles is not None:
+            d.cycles.stop()
+        await d.learning.async_stop()
+        if d._prefs_unsub:
+            d._prefs_unsub()
+            d._prefs_unsub = None
+        await d.store.async_save(d.data)   # a change saved less than a second ago is not lost on reload
     hass.data.pop(DOMAIN, None)
     async_remove_panel(hass, PANEL_URL)
     return True
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """The integration is removed (not a reload): take our dashboard resource and the copied loader with it."""
+    await LOVRES.async_unregister(hass)
 
 
 def _data(hass: HomeAssistant) -> PanelData | None:
@@ -324,7 +483,7 @@ def ws_get(hass, connection, msg):
     if data is None:
         connection.send_error(msg["id"], "not_loaded", "Integration not loaded")
         return
-    out = _for_user(connection, data.data)
+    out = _for_user(connection, data.view())
     out = dict(out, fallback=dict(data.twins.fallback))   # last backup use per light (in memory)
     connection.send_result(msg["id"], out)
 
@@ -340,8 +499,10 @@ def _for_user(connection, payload: dict) -> dict:
 @websocket_api.websocket_command(
     {
         vol.Required("type"): "ismet_home/set",
-        vol.Required("key"): vol.In(["settings", "tabs", "profiles", "pets", "twins", "walls"]),
+        vol.Required("key"): vol.In(list(SET_KEYS)),
         vol.Required("value"): vol.Any(list, dict),
+        vol.Optional("rev"): int,   # the key's counter the change was made on; left out: not checked (older pages)
+        vol.Optional("ssn"): vol.Any(None, str),   # settings: the season the page last had from the server (ws_season)
     }
 )
 @callback
@@ -354,31 +515,118 @@ def ws_set(hass, connection, msg):
         connection.send_error(msg["id"], "unauthorized", "Only administrators can change the panel")
         return
     key, value = msg["key"], msg["value"]
-    if not isinstance(value, type(DEFAULT_DATA[key])) or len(json.dumps(value)) > MAX_CONFIG_BYTES:
-        connection.send_error(msg["id"], "invalid", f"{key}: wrong type or too large")
+    if "rev" in msg and msg["rev"] != data.revs.get(key, 0):
+        # someone else (another admin page, the import) changed this key meanwhile: saving would silently undo their
+        # change. The page reloads and says so. A wall tablet's season switch does not count here (ws_season, ssn below).
+        connection.send_error(msg["id"], "conflict", f"{key} was changed elsewhere")
         return
-    if key == "pets":
-        try:
-            value = SF.PETS_SCHEMA(value)
-        except vol.Invalid as err:
-            connection.send_error(msg["id"], "invalid", f"pets: {err}")
-            return
-    elif key == "tabs":
-        value = SF.clean_tabs(value)
-    elif key in ("twins", "walls"):
-        try:
-            value = (TW.TWINS_SCHEMA if key == "twins" else TW.WALLS_SCHEMA)(value)
-        except vol.Invalid as err:
-            connection.send_error(msg["id"], "invalid", f"{key}: {err}")
-            return
+    try:
+        value = _check(key, value)
+    except vol.Invalid as err:
+        connection.send_error(msg["id"], "invalid", f"{key}: {err}")
+        return
+    if key == "settings" and ("ssn" in msg or "rev" in msg):
+        # an admin page from 0.32-0.35 (rev, no ssn): the season of the settings' last save is the one its copy had
+        ssn = msg["ssn"] if "ssn" in msg else data.sbase.get("v")
+        cur = (data.data.get("settings") or {}).get("season")
+        if value.get("season") == ssn and cur != ssn:
+            # sayfa mevsime dokunmadı, arada bir tablet yaz / kış yaptı: tabletin seçimi kalır (yöneticinin değişikliği de)
+            value = dict(value)
+            if cur is None:
+                value.pop("season", None)
+            else:
+                value["season"] = cur
+    # solar production or the sync switch changed: sensors and energy settings follow
+    energy_changed = key == "settings" and _energy_key(data.data.get("settings") or {}) != _energy_key(value)
     data.data[key] = value
     if key == "walls":
         data.twins.listen()
     if key == "pets":
         data.refresh_all()
         async_dispatcher_send(hass, SIGNAL_PETS)
-    data.changed()
-    connection.send_result(msg["id"], data.data)
+    if key in ("estimates", "ecats") or (key == "settings" and energy_changed):
+        async_dispatcher_send(hass, SIGNAL_EST)
+        data.schedule_prefs()
+    data.changed(*((key, "feed") if key == "pets" else (key,)))   # pets: the next feedings were worked out again
+    connection.send_result(msg["id"], _for_user(connection, data.view()))
+
+
+def _check(key: str, value: Any) -> Any:
+    """One key as it may be stored (ws_set, ws_restore): its type, at most MAX_CONFIG_BYTES, and its own rules.
+    Returns the cleaned value; raises vol.Invalid."""
+    if not isinstance(value, type(DEFAULT_DATA[key])) or len(json.dumps(value)) > MAX_CONFIG_BYTES:
+        raise vol.Invalid("wrong type or too large")
+    if key == "pets":
+        return SF.PETS_SCHEMA(value)
+    if key in ("estimates", "ecats"):
+        return (EST.ESTIMATES_SCHEMA if key == "estimates" else EST.ECATS_SCHEMA)(value)
+    if key == "tabs":
+        return EST.migrate_ids(SF.clean_tabs(value))
+    if key in ("twins", "walls"):
+        return (TW.TWINS_SCHEMA if key == "twins" else TW.WALLS_SCHEMA)(value)
+    return value
+
+
+def _energy_key(st: Any) -> tuple:
+    """What of the settings the sensors and the energy settings follow (ws_set, ws_restore): solar, the sync switch, the home meter."""
+    e = st.get("energy") if isinstance(st, dict) and isinstance(st.get("energy"), dict) else {}
+    return (json.dumps(e.get("solar"), sort_keys=True), e.get("sync"), json.dumps(e.get("meter"), sort_keys=True))
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "ismet_home/restore",
+        vol.Required("data"): vol.All(dict, vol.Length(min=1)),   # key -> value, only the keys the backup file has
+        vol.Optional("revs"): {str: int},   # each key's counter the page had (as ws_set's rev)
+    }
+)
+@callback
+def ws_restore(hass, connection, msg):
+    """A backup file from the admin page (v0.36.0b4): every key is checked with ws_set's rules first and nothing is
+    written unless all pass, so a refused file cannot leave the layout half restored. Keys the file does not have
+    (an older backup without ecats / walls / twins) stay as they are. One save, one message to the screens."""
+    data = _data(hass)
+    if data is None:
+        connection.send_error(msg["id"], "not_loaded", "Integration not loaded")
+        return
+    if not connection.user.is_admin:
+        connection.send_error(msg["id"], "unauthorized", "Only administrators can change the panel")
+        return
+    vals = msg["data"]
+    unknown = [k for k in vals if k not in SET_KEYS]
+    if unknown:
+        connection.send_error(msg["id"], "invalid", f"{unknown[0]}: unknown key")
+        return
+    revs = msg.get("revs")
+    if revs is not None:
+        for key in vals:
+            if revs.get(key, 0) != data.revs.get(key, 0):
+                connection.send_error(msg["id"], "conflict", f"{key} was changed elsewhere")
+                return
+    out: dict[str, Any] = {}
+    errs = []
+    for key in SET_KEYS:
+        if key not in vals:
+            continue
+        try:
+            out[key] = _check(key, vals[key])
+        except vol.Invalid as err:
+            errs.append(f"{key}: {err}")
+    if errs:
+        connection.send_error(msg["id"], "invalid", "; ".join(errs))
+        return
+    energy_changed = "settings" in out and _energy_key(data.data.get("settings") or {}) != _energy_key(out["settings"])
+    data.data.update(out)
+    if "walls" in out:
+        data.twins.listen()
+    if "pets" in out:
+        data.refresh_all()
+        async_dispatcher_send(hass, SIGNAL_PETS)
+    if "estimates" in out or "ecats" in out or energy_changed:
+        async_dispatcher_send(hass, SIGNAL_EST)
+        data.schedule_prefs()
+    data.changed(*(list(out) + (["feed"] if "pets" in out else [])))
+    connection.send_result(msg["id"], _for_user(connection, data.view()))
 
 
 @websocket_api.websocket_command(
@@ -418,16 +666,30 @@ def ws_season(hass, connection, msg):
     settings = dict(data.data.get("settings") or {})
     settings["season"] = msg["season"]
     data.data["settings"] = settings
-    data.changed()
+    # own counter, not the settings one: an admin's settings save on its way is not refused because of a tap here
+    # (ws_set keeps this season unless the admin page changed the season itself)
+    data.revs["season"] = data.revs.get("season", 0) + 1
+    data.store.async_delay_save(lambda: data.data, 1.0)
+    async_dispatcher_send(hass, SIGNAL_UPDATE, data.view(), ("settings",))
     connection.send_result(msg["id"], {"season": msg["season"]})
 
 
-@websocket_api.websocket_command({vol.Required("type"): "ismet_home/subscribe"})
+@websocket_api.websocket_command({vol.Required("type"): "ismet_home/subscribe", vol.Optional("parts", default=False): bool})
 @callback
 def ws_subscribe(hass, connection, msg):
+    """Changes as they happen. parts (v0.32 pages): only the keys that changed come, as {"__part": {key: value}, "revs"};
+    a yaz / kış tap no longer sends every table to every screen. Older pages still get everything."""
+    parts = msg["parts"]
+
     @callback
-    def _forward(payload):
-        connection.send_message(websocket_api.event_message(msg["id"], payload if ("__feed" in payload or "__fb" in payload or "__snooze" in payload) else _for_user(connection, payload)))
+    def _forward(payload, keys=()):
+        if "__feed" in payload or "__fb" in payload or "__snooze" in payload:
+            out = payload
+        else:
+            out = _for_user(connection, payload)
+            if parts and keys:
+                out = {"__part": {k: out.get(k) for k in keys}, "revs": out.get("revs") or {}}
+        connection.send_message(websocket_api.event_message(msg["id"], out))
 
     connection.subscriptions[msg["id"]] = async_dispatcher_connect(hass, SIGNAL_UPDATE, _forward)
     connection.send_result(msg["id"])
@@ -483,3 +745,176 @@ def ws_dashboard_claim(hass, connection, msg):
     if ok:
         hass.config_entries.async_update_entry(entry, data={**entry.data, "dashboard_done": True})
     connection.send_result(msg["id"], {"ok": ok, "title": (entry.data.get("dashboard_title") if entry else None) or "İsmet Home"})
+
+
+async def _energy_prefs(hass: HomeAssistant) -> dict:
+    try:
+        from homeassistant.components.energy.data import async_get_manager
+        return dict((await async_get_manager(hass)).data or {})
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "ismet_home/energy_import",
+        vol.Optional("apply", default=False): bool,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_energy_import(hass, connection, msg):
+    """Enerji → Aktar: what an import from the other power-estimating integration would do (apply=false),
+    or do it: devices and categories are added (existing ones are kept), the old entries leave the energy settings."""
+    data = _data(hass)
+    if data is None:
+        connection.send_error(msg["id"], "not_loaded", "Integration not loaded")
+        return
+    prefs = await _energy_prefs(hass)
+    try:
+        profs = await hass.async_add_executor_job(EI.load_profiles, hass, hass.config_entries.async_entries(EI.SOURCE))
+        p = EI.plan(hass, prefs, data.estimates(), data.ecats(), profs)
+    except Exception as err:  # noqa: BLE001 - an unexpected entry shape must not break the panel
+        _LOGGER.warning("Energy import could not read the entries: %s", err)
+        connection.send_error(msg["id"], "failed", str(err))
+        return
+    recs, cats = p.pop("_records"), p.pop("_cats")
+    if not msg["apply"]:
+        connection.send_result(msg["id"], p)
+        return
+    try:
+        ests = EST.ESTIMATES_SCHEMA({**data.estimates(), **recs})
+        ecats = EST.ECATS_SCHEMA(data.ecats() + [c for c in cats if c["id"] not in {x["id"] for x in data.ecats()}])
+    except vol.Invalid as err:
+        connection.send_error(msg["id"], "invalid", str(err))
+        return
+    data.data["estimates"] = ests
+    data.data["ecats"] = ecats
+    data.changed("estimates", "ecats")
+    async_dispatcher_send(hass, SIGNAL_EST)
+    synced = await data.async_sync_prefs(set(p["drop"]))
+    connection.send_result(msg["id"], dict(p, applied=True, synced=synced))
+
+
+# ---- Enerji → Öğren: measure a device with a plug (learn.py) and the shared pool (pool.py) ----
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "ismet_home/learn_start",
+        vol.Required("device"): vol.All(str, vol.Match(r"^[a-z0-9_]{1,40}$")),   # not "id": that is the message's own number
+        vol.Required("kind"): vol.In(["light", "states", "avg"]),
+        vol.Optional("entity", default=""): vol.Any("", vol.All(str, vol.Match(r"^[a-z0-9_]+\.[a-z0-9_]+$"))),
+        vol.Required("plug"): vol.All(str, vol.Match(r"^sensor\.[a-z0-9_]+$")),
+        vol.Optional("interval", default=2.0): vol.All(vol.Coerce(float), vol.Range(min=0.2, max=120)),
+    }
+)
+@websocket_api.require_admin
+@callback
+def ws_learn_start(hass, connection, msg):
+    d = _data(hass)
+    if d is None:
+        connection.send_error(msg["id"], "not_loaded", "Integration not loaded")
+        return
+    try:
+        r = d.learning.start(msg["device"], msg["kind"], msg["entity"], msg["plug"], msg["interval"])
+    except ValueError as err:
+        connection.send_error(msg["id"], str(err), str(err))
+        return
+    connection.send_result(msg["id"], r.status())
+
+
+@websocket_api.websocket_command({vol.Required("type"): "ismet_home/learn_status"})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_learn_status(hass, connection, msg):
+    d = _data(hass)
+    connection.send_result(msg["id"], (await d.learning.async_status()) if d else {})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "ismet_home/learn_ctl",
+        vol.Required("device"): str,
+        vol.Required("action"): vol.In(["pause", "resume", "cancel", "stop", "clear", "skipfx", "continue"]),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_learn_ctl(hass, connection, msg):
+    d = _data(hass)
+    try:
+        if d is None:
+            raise ValueError("not_loaded")
+        await d.learning.control(msg["device"], msg["action"])
+    except ValueError as err:
+        connection.send_error(msg["id"], str(err), str(err))
+        return
+    connection.send_result(msg["id"], await d.learning.async_status())
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "ismet_home/pool_lookup",
+        vol.Required("manufacturer"): vol.All(str, vol.Length(max=100)),
+        vol.Required("model"): vol.All(str, vol.Length(max=100)),
+        vol.Optional("model_id", default=""): vol.All(str, vol.Length(max=100)),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_pool_lookup(hass, connection, msg):
+    try:
+        r = await POOL.lookup(hass, msg["manufacturer"], msg["model"], msg["model_id"])
+    except Exception as err:  # noqa: BLE001 - the page shows "not found"
+        _LOGGER.debug("Pool lookup failed: %s", err)
+        r = None
+    connection.send_result(msg["id"], r)
+
+
+# ---- appliance cycles (cycle.py, cycle_ha.py) ----
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "ismet_home/cycle_suggest",
+        vol.Required("sensor"): vol.All(str, vol.Match(r"^sensor\.[a-z0-9_]+$")),
+        vol.Optional("cycle", default={}): dict,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_cycle_suggest(hass, connection, msg):
+    """Device editor → "Geçmişten öner": the cycles the detector finds in the power sensor's recorded history and tuned
+    values (cycle.suggest). No history: days 0, the preset stays."""
+    try:
+        cfg = CY.CYCLE_SCHEMA(msg["cycle"])
+    except vol.Invalid as err:
+        connection.send_error(msg["id"], "invalid", str(err))
+        return
+    try:
+        res = await CYH.async_suggest(hass, msg["sensor"], cfg)
+    except Exception as err:  # noqa: BLE001 - the editor says nothing was found
+        _LOGGER.warning("Cycle suggestion for %s failed: %s", msg["sensor"], err)
+        connection.send_error(msg["id"], "failed", str(err))
+        return
+    connection.send_result(msg["id"], res)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "ismet_home/cycle_test",
+        vol.Required("targets"): vol.All([vol.All(str, vol.Match(r"^notify\.[a-z0-9_]+$"))], vol.Length(min=1, max=10)),
+        vol.Optional("msg", default=""): vol.All(str, vol.Length(max=200)),
+        vol.Optional("name", default=""): vol.All(str, vol.Length(max=60)),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_cycle_test(hass, connection, msg):
+    """Device editor → "Deneme gönder": the finished message with example values, to each target; per target ok / error."""
+    data = _data(hass)
+    if data is None or data.cycles is None:
+        connection.send_error(msg["id"], "not_loaded", "Integration not loaded")
+        return
+    tr = (hass.config.language or "").lower().startswith("tr")
+    name = msg["name"] or ("Bulaşık makinesi" if tr else "Dishwasher")
+    text = CY.message(msg["msg"], name, {"min": 52, "kwh": 0.79, "cost": None}, tr, dt_util.now().strftime("%H:%M"))
+    res = await data.cycles.async_send(msg["targets"], text)
+    connection.send_result(msg["id"], {"message": text, "results": res})

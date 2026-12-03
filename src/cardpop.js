@@ -83,7 +83,9 @@ function lpMountCard(ph, cfg, getHass, lang, onEl) {
     try { el.hass = getHass(); } catch (e) {}
     // HA'nın hata kartı, eksik özel kart sonradan tanımlanınca kendini yeniden kurdurur
     el.addEventListener('ll-rebuild', (ev) => { ev.stopPropagation(); lpMountCard(ph, cfg, getHass, lang, onEl); });
-    ph.innerHTML = ''; ph.appendChild(el);
+    // panonun şeffaf dokunma katmanı (tapov: öğenin tap/hold ayarı) yerinde kalır, kart onun altına takılır (v0.35.2: siliniyordu)
+    const keep = Array.prototype.filter.call(ph.children, (x) => x.classList && x.classList.contains('tapov'));
+    ph.innerHTML = ''; ph.appendChild(el); keep.forEach((x) => ph.appendChild(x));
     if (onEl) onEl(el);
     setTimeout(() => { try { window.dispatchEvent(new Event('resize')); } catch (e) {} }, 60);   // grafik kartları boyutunu ölçsün
   };
@@ -114,7 +116,9 @@ const LP_CPOP_CSS = `
 .bg { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.55); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); opacity: 0; transition: opacity 0.18s; }
 .pan { position: absolute; left: 50%; top: 50%; width: 640px; max-width: calc(100vw - 16px); max-height: calc(100vh - 24px); overflow-y: auto; -webkit-overflow-scrolling: touch;
   box-sizing: border-box; padding: 18px; border-radius: 30px; background: #131416; color: #ECEDEF; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
-  transform: translate(-50%, -46%) scale(0.98); opacity: 0; transition: transform 0.2s ease-out, opacity 0.18s; }
+  transform: translate(-50%, -46%) scale(0.98); opacity: 0; transition: transform 0.12s ease-out, opacity 0.12s; }
+.x, .cfm > div { transition: transform 0.06s ease-out; }
+.x:active, .cfm > div:active { -webkit-transform: scale(0.94); transform: scale(0.94); }
 /* geniş pencere (kameranın canlı görüntüsü): ekrana sığan en büyük boy; yükseklik başlık ve kenar boşluklarıyla birlikte ekrana sığar (3:2'ye göre) */
 .pan.wide { width: calc(100vw - 32px); width: min(calc(100vw - 32px), calc((100vh - 140px) * 1.5)); max-width: none; max-height: calc(100vh - 16px); padding: 14px; }
 .pan.wide .hd { margin-bottom: 10px; }
@@ -148,9 +152,11 @@ class IsmetCardPopup {
   static _openHtml(hass, title, html, lang) { return IsmetCardPopup._open(hass, { title: title, html: html }, lang); }
   // p.wide: ekrana sığan en büyük pencere (kamera)
   static _open(hass, p, lang) {
-    if (LP_CPOP.cur) LP_CPOP.cur.close(true);
-    if (typeof LP_POP !== 'undefined' && LP_POP.cur) LP_POP.cur.close(true);
-    const x = new IsmetCardPopup(hass, p || {}, lang || pickLang(hass));
+    // açık pencereler kapanır; geçmişte adımı olan varsa yeni pencere onu devralır (Geri bir kez boşa basılmasın; v0.36)
+    const L = [LP_CPOP.cur, typeof LP_POP !== 'undefined' ? LP_POP.cur : null].filter((o) => o && !o._closed);
+    const adopt = L.some((o) => o._pushed);
+    L.forEach((o) => o.close(true));
+    const x = new IsmetCardPopup(hass, p || {}, lang || pickLang(hass), adopt);
     LP_CPOP.cur = x;
     return x;
   }
@@ -160,10 +166,20 @@ class IsmetCardPopup {
     const p = IsmetCardPopup._openHtml(hass, text, '<div class="cfm"><div data-no>' + esc(lpCardT(lang, 'no')) + '</div><div class="ok" data-yes>' + esc(lpCardT(lang, 'yes')) + '</div></div>', lang);
     const R = p._host.shadowRoot;
     R.querySelector('[data-no]').addEventListener('click', () => p.close());
-    R.querySelector('[data-yes]').addEventListener('click', () => { p.close(); yes(); });
+    // pencere kapanırken geçmişte bir adım geri gidilir (eşzamansız): onaylanan iş geri gidiş bitince çalışır, yoksa gecikmeli
+    // gelen popstate onayla açılan kart penceresini hemen kapatıyor, sayfa geçişini geri alıyordu (v0.35.2)
+    R.querySelector('[data-yes]').addEventListener('click', () => {
+      const back = p._pushed && !p._closed;
+      p.close();
+      if (!back) { yes(); return; }
+      let done = false;
+      const go = () => { if (done) return; done = true; window.removeEventListener('popstate', go); yes(); };
+      window.addEventListener('popstate', go);
+      setTimeout(go, 400);   // popstate gelmezse (tarayıcı geri gidemediyse) yine de çalışır
+    });
     return p;
   }
-  constructor(hass, p, lang) {
+  constructor(hass, p, lang, adopt) {
     this._h = hass; this._els = [];
     this._host = document.createElement('div');
     this._host.className = 'ismet-card-popup';
@@ -179,7 +195,8 @@ class IsmetCardPopup {
     window.addEventListener('keydown', this._key, true);
     // geri tuşu pencereyi kapatsın (Android tablet, tarayıcı)
     this._pop = () => this.close(true);
-    try { history.pushState(Object.assign({}, history.state, { lhdPop: 1 }), ''); this._pushed = true; window.addEventListener('popstate', this._pop); } catch (e) { this._pushed = false; }
+    if (adopt) { this._pushed = true; window.addEventListener('popstate', this._pop); }   // kapanan pencerenin adımı
+    else try { history.pushState(Object.assign({}, history.state, { lhdPop: 1 }), ''); this._pushed = true; window.addEventListener('popstate', this._pop); } catch (e) { this._pushed = false; }
     // Home Assistant'ın içine takılır, body'ye değil: HA'nın yeni kartları hass'ı sayfadaki <home-assistant>'tan "bağlam" (context)
     // olarak alıyor. Dışarıda kalan kart (ör. kameranın canlı görüntüsü, ha-camera-stream) hass'ı bulamayıp boş kalıyordu (2026-11-05).
     const haEl = document.querySelector('home-assistant');

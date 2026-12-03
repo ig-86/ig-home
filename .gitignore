@@ -1,2 +1,7 @@
 *.pyc
 __pycache__/
+.pytest_cache/
+node_modules/
+
+# Claude çıktıları depoya girmez
+Claude outputs/

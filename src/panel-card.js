@@ -4,11 +4,52 @@
 // Böylece gömülü kartların (iklim, süpürge) halesi ve karoların efekt animasyonu her durum değişiminde baştan başlamaz.
 // Eski Safari (iOS 12) için ?. ve ?? yok, pointer event yok (touch + mouse).
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const LP_HOLD_MS = 500;
+// yazı yalnız değiştiyse yazılır: aynı yazıyı yeniden yazmak da yerleşimi baştan hesaplatır (parlaklık güncellemesi başına bir yerleşim, v0.33)
+const lpTxt = (el, s) => { if (el && el.textContent !== s) el.textContent = s; };
+const LP_TAB_SENSORS = ['temperature_sensor', 'humidity_sensor', 'presence_sensor'];
+function lpTabSensors(tab) {
+  // sıcaklık ve nem: ışık karosundaki watt rozeti gibi sağ üst köşede küçük rozet (simge ve ad yerinden oynamaz);
+  // varlık: simgenin arkasında yavaşça nefes alan hâle
+  const values = LP_TAB_SENSORS.slice(0, 2).map((k, i) => typeof tab[k] === 'string' && tab[k] ? '<span class="nts" data-nav-sensor="' + esc(tab[k]) + '" data-nk="' + (i ? 'h' : 't') + '"><span class="ntval">—</span></span>' : '').join('');
+  const presence = typeof tab.presence_sensor === 'string' && tab.presence_sensor ? '<div class="ntpresence" data-nav-sensor="' + esc(tab.presence_sensor) + '" data-presence role="img" aria-label="—"></div>' : '';
+  return (values ? '<div class="ntstats">' + values + '</div>' : '') + presence;
+}
+// rozet yazısı: sıcaklık "24,8°" (bir ondalık, tam sayıysa "26°", birim yok), nem "%48" (İngilizcede "48%"); sayı değilse çizgi
+function lpTabSensorText(st, kind, lang) {
+  if (!st || st.state === 'unavailable' || st.state === 'unknown') return '—';
+  const v = parseFloat(st.state); if (!isFinite(v)) return '—';
+  if (kind === 'h') return lang === 'tr' ? '%' + Math.round(v) : Math.round(v) + '%';
+  const r = Math.round(v * 10) / 10, s = r === Math.round(r) ? String(r) : r.toFixed(1);
+  return (lang === 'tr' ? s.replace('.', ',') : s) + '°';
+}
+const LP_HOLD_MS = 400;
 
 // Dokun / basılı tut. Parmak kayarsa (kaydırma) hiçbir şey yapmaz.
+// açık panolar (pencere açılınca animasyonları durdurmak için)
+const LP_CARDS = window.__ISMET_HD_CARDS || (window.__ISMET_HD_CARDS = []);
+// Pencere açıkken alttaki panoların sonsuz animasyonları durur (iklim kartlarının parlaması, efekt çerçeveleri): arkada
+// bulanık görünen şey için her karede boyama yapılmasın, pencerenin içi akıcı kalsın. Kapanınca devam eder (v0.33).
+function lpPauseUnder(on) {
+  LP_CARDS.forEach((c) => {
+    const R = c.shadowRoot, w = R && R.querySelector('.wrap'); if (!w) return;
+    w.classList.toggle('paused', !!on);
+    Array.prototype.forEach.call(w.querySelectorAll('*'), (e) => {   // gömülü kartlar (kendi gölge kökleri)
+      const sr = e.shadowRoot; if (!sr) return;
+      const old = sr.querySelector('style[data-lhd-pause]');
+      if (on && !old) { const st = document.createElement('style'); st.setAttribute('data-lhd-pause', ''); st.textContent = '*, *::before, *::after { animation-play-state: paused !important; }'; sr.appendChild(st); }
+      if (!on && old) sr.removeChild(old);
+    });
+  });
+}
+// dokunulan düğme hemen seçili görünür (kardeşlerinden seçili işareti kalkar); asıl geçiş bir kare sonra yapılır
+function lpSelNow(R, b) {
+  const p = b.parentNode; if (!p) return;
+  Array.prototype.forEach.call(p.children, (x) => { if (x !== b && x.classList.contains('sel') && !x.hasAttribute('data-navfx')) x.classList.remove('sel'); });
+  b.classList.add('sel');
+}
+function lpNextFrame(f) { if (window.requestAnimationFrame) requestAnimationFrame(() => setTimeout(f, 0)); else setTimeout(f, 16); }
 function lpPress(el, tap, hold) {
-  let timer = null, held = false, moved = false, sx = 0, sy = 0, touched = false;
+  let timer = null, held = false, moved = false, sx = 0, sy = 0, touched = 0;   // son dokunuşun zamanı: ardından gelen taklit fare olayları yok sayılır
   const start = (x, y) => {
     held = false; moved = false; sx = x; sy = y; clearTimeout(timer);
     el.classList.add('down');
@@ -16,20 +57,21 @@ function lpPress(el, tap, hold) {
   };
   const cancel = () => { moved = true; clearTimeout(timer); el.classList.remove('down'); };
   const end = () => { clearTimeout(timer); el.classList.remove('down'); if (!held && !moved) tap(); };
-  el.addEventListener('touchstart', (e) => { touched = true; const p = e.touches[0]; start(p.clientX, p.clientY); }, { passive: true });
+  el.addEventListener('touchstart', (e) => { touched = Date.now(); const p = e.touches[0]; start(p.clientX, p.clientY); }, { passive: true });
   el.addEventListener('touchmove', (e) => { const p = e.touches[0]; if (Math.abs(p.clientX - sx) > 10 || Math.abs(p.clientY - sy) > 10) cancel(); }, { passive: true });
   el.addEventListener('touchend', (e) => { if (e.cancelable) e.preventDefault(); end(); });
   el.addEventListener('touchcancel', cancel);
-  el.addEventListener('mousedown', (e) => { if (touched || e.button !== 0) return; start(e.clientX, e.clientY); });
-  el.addEventListener('mouseup', () => { if (touched) return; end(); });
-  el.addEventListener('mouseleave', () => { if (!touched) cancel(); });
+  const tch = () => Date.now() - touched < 800;   // dokunmatik + fareli cihazda fare dokunuştan sonra da çalışsın (v0.35.2)
+  el.addEventListener('mousedown', (e) => { if (tch() || e.button !== 0) return; start(e.clientX, e.clientY); });
+  el.addEventListener('mouseup', () => { if (tch()) return; end(); });
+  el.addEventListener('mouseleave', () => { if (!tch()) cancel(); });
   el.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 // Kaydırmalı çubuk: dokun aç/kapat, sağa-sola kaydır değer (parlaklık, perde konumu, fan hızı), basılı tut pencere.
 // Kaydırma parmağın başladığı yerden göreli (dokununca değer zıplamaz). Dikey hareket sayfayı kaydırır.
 // o: { tap, hold, can() → kaydırılabilir mi, start() → şu anki değer 0-100, move(v), end() }
 function lpSlide(el, o) {
-  let timer = null, held = false, mode = null, sx = 0, sy = 0, sv = 0, w = 1, touched = false;
+  let timer = null, held = false, mode = null, sx = 0, sy = 0, sv = 0, w = 1, touched = 0;
   const clamp = (v) => Math.max(0, Math.min(100, Math.round(v)));
   const begin = (x, y) => {
     held = false; mode = null; sx = x; sy = y; clearTimeout(timer);
@@ -51,12 +93,12 @@ function lpSlide(el, o) {
     if (mode === 'drag') { el.classList.remove('drag'); o.end(); } else if (!held && !mode) o.tap();
     mode = null;
   };
-  el.addEventListener('touchstart', (e) => { touched = true; const p = e.touches[0]; begin(p.clientX, p.clientY); }, { passive: true });
+  el.addEventListener('touchstart', (e) => { touched = Date.now(); const p = e.touches[0]; begin(p.clientX, p.clientY); }, { passive: true });
   el.addEventListener('touchmove', (e) => { const p = e.touches[0]; move(p.clientX, p.clientY, e); }, { passive: false });
   el.addEventListener('touchend', (e) => { if (e.cancelable) e.preventDefault(); end(); });
   el.addEventListener('touchcancel', () => { clearTimeout(timer); el.classList.remove('down'); if (mode === 'drag') { el.classList.remove('drag'); o.end(); } mode = 'scroll'; });
   el.addEventListener('mousedown', (e) => {
-    if (touched || e.button !== 0) return;
+    if (Date.now() - touched < 800 || e.button !== 0) return;
     begin(e.clientX, e.clientY);
     const mm = (ev) => move(ev.clientX, ev.clientY, ev);
     const mu = () => { document.removeEventListener('mousemove', mm, true); document.removeEventListener('mouseup', mu, true); end(); };
@@ -88,7 +130,42 @@ function lpBarSet(h, id, v) {
   if (d === 'fan') return v > 0 ? h.callService('fan', 'set_percentage', { entity_id: id, percentage: v }) : h.callService('fan', 'turn_off', { entity_id: id });
 }
 const LP_BAR_COLOR = '#F0A93B';
+// panoda sanal enerji değeri kullanılan bir öğe var mı (sekmeler değişince yeniden bakılır)
+function lpEnVirtUsed() {
+  const T = STORE.data && STORE.data.tabs; if (!T) return false;
+  if (LP_EN.vu && LP_EN.vu.t === T) return LP_EN.vu.v;
+  const v = JSON.stringify(T).indexOf('sensor.lhdx_') >= 0; LP_EN.vu = { t: T, v: v }; return v;
+}
+// enerji kartı olan ilk sekmeye git
+function lpEnGoTab() {
+  const T = (STORE.data && STORE.data.tabs) || [], tab = T.filter((x) => (x.sections || []).some((s) => s.type === 'energy'))[0]; if (!tab) return false;
+  const seg = location.pathname.split('/').filter((x) => x), base = '/' + (seg[0] || 'ismet-home');
+  history.pushState(null, '', base + '/' + tab.id);
+  const ev = new Event('location-changed', { bubbles: true, composed: true }); ev.detail = { replace: false }; window.dispatchEvent(ev);
+  return true;
+}
+// enerji değerine (sensor.lhd_ev_*, sensor.lhd_oda_*, sanal sensor.lhdx_*) dokununca panonun kendi penceresi: anlık güç → cihazların şu anki
+// listesi, tüketim / tutar → Analiz; kategori gücü (sensor.lhd_kat_*_power) → o kategorinin penceresi. HA'nın penceresi açılmaz. Enerji verisi henüz
+// yoksa gelince açılır; 8 sn içinde gelmezse Enerji sekmesi, o da yoksa son çare HA'nın penceresi (sanal değerde hiçbir şey). Önizlemede
+// (demo, düzenleme) sekme değişmez, HA'nın penceresi açılmaz. Kart sayfadan çıktıysa (sekme değişti) hiçbir şey yapılmaz
+const lpEnKatCat = (id) => { const m = typeof id === 'string' ? /^sensor\.lhd_kat_(.+)_power$/.exec(id) : null; return m ? 'sensor.lhd_kat_' + m[1] + '_energy' : null; };
+function lpEnValView(id) { const kc = lpEnKatCat(id); return kc ? { k: 'cat', id: kc } : /_power$/.test(id) || id === 'sensor.lhdx_olcmeyen' ? { k: 'cat', id: '__all' } : { k: 'ana', show: null }; }
+function lpEnValOpen(card, id) {
+  const V = lpEnValView(id), ok = () => !!lpEnGet(card._hass, card._lang);
+  const open = () => {
+    if (card.isConnected === false) return;
+    const M = lpEnGet(card._hass, card._lang), cf = card._config || {};
+    // kategori modelde yoksa (silindi) bütün cihazların listesi
+    if (M && typeof card._enOpen === 'function') { card._enOpen(V.k === 'cat' && V.id !== '__all' && !(M.cats || []).some((c) => c.id === V.id) ? { k: 'cat', id: '__all' } : V); return; }
+    if (cf.demo || cf.edit) return;
+    if (!lpEnGoTab() && !lpEnIsVirt(id)) lpFire(card, 'hass-more-info', { entityId: id });
+  };
+  if (ok() || typeof lpEnSub !== 'function') { open(); return; }
+  let fin = false; const un = lpEnSub(() => { if (fin || !ok()) return; fin = true; un(); open(); });
+  setTimeout(() => { if (fin) return; fin = true; un(); open(); }, 8000);
+}
 function lpFire(node, type, detail) {
+  if (type === 'hass-more-info' && detail && lpEnIsVirt(detail.entityId)) { lpEnGoTab(); return; }   // sanal enerji değeri: Enerji sekmesine git
   const ev = new Event(type, { bubbles: true, composed: true });
   ev.detail = detail;
   node.dispatchEvent(ev);
@@ -105,6 +182,61 @@ function lpSplits(tab, n) {
 function lpWeights(tab) {
   const c = (tab && tab.columns && tab.columns.length) ? tab.columns : LP_DEFAULT_COLS;
   return c.map((x) => { const v = parseFloat(typeof x === 'object' && x ? x.w : x); return v > 0 ? v : 10; });
+}
+// ---- serbest ızgara (tab.layout === 'grid'): bölümler 12 sütunluk ızgarada {x, y, w, h}; dikey ekranda 6 sütun ----
+// s.g geniş ekranın yeri, s.gm dikey ekranınki (tab.gm_own: elle düzenlendi, yoksa geniş düzenden türetilir).
+// tab.gfit: false ise satır yüksekliği sabit (tab.growh px) ve sayfa kayar; yoksa düzen ekranı doldurur (tab.grows satır).
+const LP_GMIN = { halo: [3, 4], cats: [3, 3], flow: [3, 4], top: [3, 3], week: [3, 3], day: [3, 3], battery: [2, 2], tariff: [3, 3], meter: [3, 3], tips: [3, 2], standby: [2, 2] };
+function lpGMin(s, C) {
+  const e = (s.entities || [])[0], k = s.type === 'energy' && e && typeof e === 'object' ? e.energy : null, m = LP_GMIN[k] || [2, 2];
+  return C === 6 ? [Math.max(2, Math.ceil(m[0] / 2) + (m[0] > 2 ? 1 : 0)), m[1]] : m;
+}
+const lpGHit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+// çakışanları aşağı iter, sonra boşlukları yukarı toplar; taşınan (moved) yerinde kalır
+function lpGSettle(L, moved, C) {
+  L.forEach((o) => { o.w = Math.max(1, Math.min(C, o.w)); o.x = Math.max(0, Math.min(C - o.w, o.x)); o.y = Math.max(0, o.y); o.h = Math.max(1, o.h); });
+  const ord = L.slice().sort((a, b) => (a.id === moved ? -1 : b.id === moved ? 1 : 0) || a.y - b.y || a.x - b.x), done = [];
+  ord.forEach((o) => { while (done.some((p) => lpGHit(p, o))) o.y++; done.push(o); });
+  const by = L.slice().sort((a, b) => a.y - b.y || a.x - b.x), put = [];
+  by.forEach((o) => { if (o.id !== moved) while (o.y > 0) { o.y--; if (put.some((p) => lpGHit(p, o))) { o.y++; break; } } put.push(o); });
+  return L;
+}
+// sütunlu düzenden ızgaraya: kolon genişlikleri 12'ye, aynı kolondaki kutular grow oranında 12 satıra bölünür
+function lpGridFromCols(T) {
+  const W = lpWeights(T), sum = W.reduce((a, b) => a + b, 0) || 1, n = W.length, xs = [], ws = []; let acc = 0;
+  W.forEach((w, i) => { const x0 = Math.round(acc / sum * 12), x1 = i === n - 1 ? 12 : Math.round((acc + w) / sum * 12); xs.push(x0); ws.push(Math.max(1, x1 - x0)); acc += w; });
+  const by = W.map(() => []); (T.sections || []).forEach((s) => by[Math.max(0, Math.min(n - 1, s.col || 0))].push(s));
+  by.forEach((L, i) => { const g = L.reduce((a, s) => a + (parseFloat(s.grow) > 0 ? parseFloat(s.grow) : 1), 0) || 1; let y = 0; L.forEach((s, k) => { const h = k === L.length - 1 ? Math.max(2, 12 - y) : Math.max(2, Math.round((parseFloat(s.grow) > 0 ? parseFloat(s.grow) : 1) / g * 12)); s.g = { x: xs[i], y: y, w: ws[i], h: h }; y += h; }); });
+  return T;
+}
+// boşlukları kapat: her kutu önce sağa, sonra en alt satıra kadar aşağı uzar (yalnız boş hücrelere)
+function lpGFill(L, C, rows) {
+  const ord = L.slice().sort((a, b) => a.y - b.y || a.x - b.x), free = (o, c) => !L.some((p) => p !== o && lpGHit(p, c));
+  ord.forEach((o) => { while (o.x + o.w < C && free(o, { x: o.x, y: o.y, w: o.w + 1, h: o.h })) o.w++; });
+  ord.forEach((o) => { while (o.y + o.h < rows && free(o, { x: o.x, y: o.y, w: o.w, h: o.h + 1 })) o.h++; });
+  return L;
+}
+// ızgaranın sütun sayısı: kart dikeyse 6, değilse 12 (tab._gn önizlemede zorlar)
+function lpGridC(el, tab) {
+  const lh = parseFloat(getComputedStyle(el).getPropertyValue('--lp-h')) || window.innerHeight, ow = el.offsetWidth || window.innerWidth;
+  return tab._gn === 6 || (tab._gn !== 12 && ow < lh * 0.95) ? 6 : 12;
+}
+// bölümlerin yerleri: { id: {x, y, w, h} }
+function lpGridPos(T, C, ids) {
+  const S = (T.sections || []).filter((s) => !ids || ids.indexOf(s.id) >= 0), out = {};
+  // yeri olmayan (yeni eklenen) bölüm en alta, kartın en küçüğünden küçük olmayan 4×4 ile girer
+  const wide = S.map((s) => { const g = s.g || {}, m = lpGMin(s, 12); return { id: s.id, s: s, x: +g.x || 0, y: g.y === undefined ? 999 : +g.y || 0, w: +g.w || Math.max(4, m[0]), h: +g.h || Math.max(4, m[1]) }; });
+  if (C === 12) { lpGSettle(wide, null, 12); wide.forEach((o) => { out[o.id] = { x: o.x, y: o.y, w: o.w, h: o.h }; }); return out; }
+  if (T.gm_own && S.every((s) => s.gm)) { const L = S.map((s) => ({ id: s.id, x: +s.gm.x || 0, y: +s.gm.y || 0, w: +s.gm.w || 3, h: +s.gm.h || 4 })); lpGSettle(L, null, C); L.forEach((o) => { out[o.id] = o; }); return out; }
+  // dikey: geniş düzenin okuma sırasıyla, genişlik yarıya (en az kartın en küçüğü), boş ilk yere
+  const put = [];
+  wide.sort((a, b) => a.y - b.y || a.x - b.x).forEach((o) => {
+    const m = lpGMin(o.s, C), w = Math.max(m[0], Math.min(C, Math.round(o.w / 2) || 1)), h = Math.max(m[1], o.h);
+    let y = 0, x = 0, ok = false;
+    for (y = 0; !ok && y < 400; y++) for (x = 0; x <= C - w; x++) { const c = { x: x, y: y, w: w, h: h }; if (!put.some((p) => lpGHit(p, c))) { ok = true; break; } }
+    const c = { id: o.id, x: x, y: y - 1, w: w, h: h }; put.push(c); out[o.id] = c;
+  });
+  return out;
 }
 const lpEnt = (x) => (typeof x === 'string' ? { entity: x } : (x && x.entity ? x : null));
 // Gömülü kart (Halo) tanımlı mı? customElements.get'e güvenilmez (kayıt defteri değişmiş olabilir), öğeyi oluşturup bakıyoruz.
@@ -127,6 +259,7 @@ const LP_ON = ['on', 'open', 'opening', 'closing', 'playing', 'cleaning'];
 // Gerçek durum gelince (ya da 5 sn içinde gelmezse) karo gerçeğe göre yeniden çizilir; başka yerden değiştiyse gerçek olan kalır.
 const LP_OPT = window.__ISMET_HD_OPT || (window.__ISMET_HD_OPT = { mem: null, pend: {}, t: null });
 const LP_OPT_DOMAINS = ['light', 'switch', 'input_boolean', 'fan'];
+const LP_NOTOG = ['lock', 'alarm_control_panel', 'water_heater', 'lawn_mower'];   // homeassistant.toggle'ın atladığı alanlar (toggle / turn_on servisi yok)
 const LP_OPT_MS = 5000;
 function lpOptMem() {
   if (!LP_OPT.mem) {
@@ -240,24 +373,49 @@ function lpNavCfg() {
 }
 // Saatte parlaklık (ayar bright, isteğe bağlı, varsayılan kapalı): üst şeritte saatin olduğu alan kaydırılınca sekmenin
 // odasındaki açık ışıkların hepsi aynı parlaklığa gelir. look: yok = gizli (yalnız saat, kaydırınca belirir), 'box' = oda
-// düğmesi gibi kutu; icon: true = solda ampul simgesi; value: 'always' = dolgu ve yüzde hep görünür (yoksa yalnız kaydırırken).
+// düğmesi gibi kutu; icon: true = solda ampul simgesi; value: 'always' = dolgu ve yüzde hep görünür (yoksa yalnız kaydırırken);
+// phone: false = telefon düzeninde (telefon, dikey tablet) sayfa adı + saat satırı kaydırılmaz (varsayılan kaydırılır).
 function lpBrightCfg() {
   const s = lpSettings(), b = lhdIsObj(s.bright) ? s.bright : {};
-  return { on: b.on === true, box: b.look === 'box', icon: b.icon === true, always: b.value === 'always' };
+  // all_off: true = hiç ışık açık değilken ve en son açık olanlar bilinmiyorken kaydırma sekmedeki kısılabilir bütün ışıkları açar (varsayılan: hiçbir şey yapmaz)
+  return { on: b.on === true, box: b.look === 'box', icon: b.icon === true, always: b.value === 'always', phone: b.phone !== false, allOff: b.all_off === true };
 }
+function lpHeaderCfg() {
+  const s = lpSettings(), h = lhdIsObj(s.header) ? s.header : {};
+  return { clock: h.clock !== false, date: h.date === true, weather: h.weather === true,
+    entity: typeof h.weather_entity === 'string' && /^weather\.[a-z0-9_]+$/.test(h.weather_entity) ? h.weather_entity : '' };
+}
+// ışık penceresindeki hazır beyaz tonları ve hazır renkler (Ayarlar → Işık penceresi); boşsa penceredeki varsayılanlar kullanılır
+function lpLightPopCfg() {
+  const s = lpSettings(), p = lhdIsObj(s.lightpop) ? s.lightpop : {};
+  const k = Array.isArray(p.kelvin) ? p.kelvin.map((v) => Math.round(+v)).filter((v) => v >= 1500 && v <= 9000).slice(0, 6) : [];
+  const c = Array.isArray(p.colors) ? p.colors.filter((v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)).slice(0, 12) : [];
+  return { kelvin: k.length ? k : null, colors: c.length ? c : null };
+}
+// kelvin değerinin düğme rengi: bilinen noktalar arasında doğrusal geçiş (varsayılan düğmelerin renkleri aynen çıkar)
+const LP_KELVIN_PTS = [[1500, [255, 122, 0]], [2200, [255, 146, 39]], [2700, [255, 167, 87]], [3200, [255, 184, 123]], [3500, [255, 193, 141]], [4000, [255, 206, 166]], [5000, [255, 228, 206]], [6500, [255, 254, 250]], [9000, [214, 228, 255]]];
+function lpKelvinCss(k) {
+  const P = LP_KELVIN_PTS; k = Math.max(P[0][0], Math.min(P[P.length - 1][0], +k || 0));
+  let i = 1; while (i < P.length - 1 && k > P[i][0]) i++;
+  const a = P[i - 1], b = P[i], f = (k - a[0]) / (b[0] - a[0]);
+  return 'rgb(' + [0, 1, 2].map((q) => Math.round(a[1][q] + (b[1][q] - a[1][q]) * f)).join(',') + ')';
+}
+const LP_WEATHER_IC = { 'clear-night': 'night', cloudy: 'cloudy', exceptional: 'cloudy-alert', fog: 'fog', hail: 'hail', lightning: 'lightning',
+  'lightning-rainy': 'lightning-rainy', partlycloudy: 'partly-cloudy', pouring: 'pouring', rainy: 'rainy', snowy: 'snowy', 'snowy-rainy': 'snowy-rainy', sunny: 'sunny', windy: 'windy', 'windy-variant': 'windy-variant' };
 
 // telefon seçenekleri (ayar phone), her biri ayrı açılır:
 //   nav: 'cats' (v0.17 varsayılan: altta kategoriler: Işıklar, İklim, Senaryolar...) | 'rooms' (odalar altta) | 'top' (oda düğmeleri üstte, eski düzen)
 //   lights: 'auto' (bölüm ayarındaki gibi, varsayılan) | 'tiles' (karo) | 'rows' (tek sıra, kaydırarak parlaklık)
 //   sheet: ışık penceresi ekranın altından açılır (varsayılan açık; kapatılınca false saklanır)
-// telefon alt çubuğundaki kategori adları: ayarda (phone.names) değiştirilmediyse varsayılan ad
-function lpCatName(lang, c) {
+//   flat: çerçevesiz bölümler (v0.29): telefonda bölüm kutusu çizilmez, başlık küçük etiket olur (varsayılan kapalı)
+// telefon alt çubuğundaki kategori adı: ayarda (phone.names) değiştirildiyse o; yoksa varsayılan ad (İklim içindekine göre adlanır)
+function lpCatLbl(lang, cv, c) {
   const st = lpSettings(), n = lhdIsObj(st.phone) && lhdIsObj(st.phone.names) ? st.phone.names[c] : '';
-  return typeof n === 'string' && n.trim() ? n.trim().slice(0, 16) : t(lang, 'c_' + c);
+  return typeof n === 'string' && n.trim() ? n.trim().slice(0, 16) : t(lang, 'c_' + lpCatName(cv, c));
 }
 function lpPhoneCfg() {
   const st = lpSettings(), p = lhdIsObj(st.phone) ? st.phone : {};
-  return { nav: p.nav === 'rooms' || p.nav === 'top' ? p.nav : 'cats', lights: p.lights === 'tiles' || p.lights === 'rows' ? p.lights : 'auto', sheet: p.sheet !== false, names: lhdIsObj(p.names) ? p.names : {}, hide: lhdIsObj(p.hide) ? p.hide : {} };
+  return { nav: p.nav === 'rooms' || p.nav === 'top' ? p.nav : 'cats', lights: p.lights === 'tiles' || p.lights === 'rows' ? p.lights : 'auto', sheet: p.sheet !== false, flat: p.flat === true, names: lhdIsObj(p.names) ? p.names : {}, hide: lhdIsObj(p.hide) ? p.hide : {} };
 }
 // iklim kartlarının stili (ayar climate_style): 'halo' (varsayılan, Halo iklim kartı) ya da 'rows' (sade satır: durum, hedef, mod, fan, salınım)
 function lpClimStyle() { const st = lpSettings(); return st.climate_style === 'rows' ? 'rows' : 'halo'; }
@@ -268,8 +426,8 @@ const LP_HACT = {
   tr: { heating: 'Isıtıyor', cooling: 'Soğutuyor', idle: 'Bekliyor', off: 'Kapalı', drying: 'Nem alıyor', fan: 'Fan çalışıyor', preheating: 'Isınıyor', defrosting: 'Buz çözüyor' },
   en: { heating: 'Heating', cooling: 'Cooling', idle: 'Idle', off: 'Off', drying: 'Drying', fan: 'Fan', preheating: 'Preheating', defrosting: 'Defrosting' } };
 const LP_FANW = {
-  tr: { auto: 'Oto', low: 'Düşük', medium: 'Orta', middle: 'Orta', mid: 'Orta', high: 'Yüksek', quiet: 'Sessiz', silent: 'Sessiz', turbo: 'Turbo', strong: 'Güçlü', on: 'Açık', off: 'Kapalı', vertical: 'Dikey', horizontal: 'Yatay', both: 'İkisi' },
-  en: { auto: 'Auto', low: 'Low', medium: 'Medium', middle: 'Medium', mid: 'Medium', high: 'High', quiet: 'Quiet', silent: 'Quiet', turbo: 'Turbo', strong: 'Strong', on: 'On', off: 'Off', vertical: 'Vertical', horizontal: 'Horizontal', both: 'Both' } };
+  tr: { auto: 'Oto', low: 'Düşük', medium: 'Orta', middle: 'Orta', mid: 'Orta', high: 'Yüksek', quiet: 'Sessiz', silent: 'Sessiz', turbo: 'Turbo', strong: 'Güçlü', on: 'Açık', off: 'Kapalı', vertical: 'Dikey', horizontal: 'Yatay', both: 'İkisi', stopped: 'Kapalı', stop: 'Kapalı', swing: 'Açık', rangefull: 'Tam', fixedtop: 'Üst', fixedmiddletop: 'Orta üst', fixedmiddle: 'Orta', fixedmiddlebottom: 'Orta alt', fixedbottom: 'Alt', standard: 'Standart', normal: 'Normal', max: 'En yüksek', min: 'En düşük', gentle: 'Hafif', balanced: 'Dengeli', mop: 'Paspas' },
+  en: { auto: 'Auto', low: 'Low', medium: 'Medium', middle: 'Medium', mid: 'Medium', high: 'High', quiet: 'Quiet', silent: 'Quiet', turbo: 'Turbo', strong: 'Strong', on: 'On', off: 'Off', vertical: 'Vertical', horizontal: 'Horizontal', both: 'Both', stopped: 'Off', stop: 'Off', swing: 'On', rangefull: 'Full', fixedtop: 'Top', fixedmiddletop: 'Upper middle', fixedmiddle: 'Middle', fixedmiddlebottom: 'Lower middle', fixedbottom: 'Bottom', standard: 'Standard', normal: 'Normal', max: 'Max', min: 'Min', gentle: 'Gentle', balanced: 'Balanced', mop: 'Mop' } };
 const lpClW = (map, lang, v) => {
   const d = map[lang] || map.en, k = String(v), lk = k.toLowerCase();
   if (d[k] || d[lk]) return d[k] || d[lk];
@@ -284,63 +442,150 @@ const lpNum = (st) => { const x = st ? parseFloat(st.state) : NaN; return isFini
 
 // kategori görünümünün durumu (hangi kategori, ışıklarda hangi oda): bütün sekme kartları paylaşır
 const LP_PH = window.__ISMET_HD_PH || (window.__ISMET_HD_PH = { cat: null, room: null });
-const LP_CATS = ['all', 'lights', 'climate', 'scenes', 'camera', 'auto', 'other'];
-const LP_CAT_IC = { all: 'mdi:view-dashboard-outline', lights: 'mdi:lightbulb-group', climate: 'mdi:thermostat', scenes: 'lhd:scene-switch', camera: 'mdi:cctv', auto: 'mdi:robot', other: 'mdi:view-grid-outline' };
+const LP_CATS = ['all', 'lights', 'climate', 'scenes', 'camera', 'energy', 'auto', 'other'];
+const LP_CAT_IC = { all: 'mdi:view-dashboard-outline', auto: 'mdi:robot', lights: 'mdi:lightbulb-group', climate: 'mdi:thermostat', scenes: 'lhd:scene-switch', camera: 'mdi:cctv', energy: 'mdi:lightning-bolt', other: 'mdi:view-grid-outline',
+  vacuum: 'mdi:robot-vacuum', media: 'mdi:speaker', devices: 'mdi:devices' };
 // yalnız "Otomasyonlar" kartından oluşan bölüm kendi kategorisidir (telefonda ayrı sayfa), diğer bölümler "Diğer"e karışmaz
 const lpIsAutoSec = (s) => !!(s && s.entities && s.entities.length && s.entities.every((x) => x && x.card && /^(custom:)?ismet-automations$/.test(String(x.card.type || ''))));
 // kamera: kamera bölümü ya da yalnız kameralardan oluşan bölüm (Kameralar kategorisi bütün sekmelerin kameralarını toplar)
 const lpCamOnly = (s) => (s.entities || []).length > 0 && s.entities.every((x) => { const e = lpEnt(x); return !!e && String(e.entity).indexOf('camera.') === 0; });
-const lpSecCat = (s) => (!s ? 'other' : s.type === 'lights' || s.type === 'climate' || s.type === 'scenes' ? s.type : s.type === 'camera' || lpCamOnly(s) ? 'camera' : lpIsAutoSec(s) ? 'auto' : 'other');
+// enerji: enerji bölümü ya da yalnız enerji kartlarından oluşan bölüm
+const lpEnOnly = (s) => (s.entities || []).length > 0 && s.entities.every((x) => !!x && typeof x.energy === 'string');
+const lpSecCat = (s) => (!s ? 'other' : s.type === 'lights' || s.type === 'climate' || s.type === 'scenes' ? s.type : s.type === 'camera' || lpCamOnly(s) ? 'camera' : s.type === 'energy' || lpEnOnly(s) ? 'energy' : lpIsAutoSec(s) ? 'auto' : 'other');
 // kategori görünümü: bütün sekmelerin o türdeki bölümleri tek sayfada (her biri sekmenin adıyla). Işıklarda oda oda gezilir
 // ("Tümü" bütün evin ışıkları, aynı cihaz iki sekmede varsa bir kez). Kayıtlı sekmeler değişmez, sayfa yalnız çizilirken kurulur.
-function lpCatView(tabs, cur) {
-  const has = (s) => (s.entities || []).length > 0;
+// Aynı cihaz birden çok sekmedeyse (ör. Ev özeti ve Hol) bir kez, odasının sekmesinde gösterilir: alanı (area) olan sekme önce,
+// yoksa sıradaki ilk sekme (v0.36, #24: Hol'deki süpürge "Ev" başlığı altında çıkıyordu, Hol hiçbir yerde görünmüyordu).
+// st: { cat, room } (yoksa bütün kartların ortak durumu LP_PH; yönetim panelindeki önizleme kendi durumunu verir)
+function lpCatView(tabs, cur, st, S) {
+  tabs = tabs.map(lhdNormTab);
+  st = st || LP_PH;
+  const has = (s) => (s.entities || []).length > 0 || (s._folds || []).some((F) => (F.entities || []).length > 0);   // katlanır gruplardakiler de sayılır
   // "Telefonda ayrı düğme" işaretli sekmeler alt çubukta kendi düğmesiyle çıkar; bölümleri kategorilere karışmaz
   const pages = tabs.filter((T) => T.phone_page && (T.sections || []).some(has));
-  const isPg = (T) => pages.indexOf(T) >= 0;
-  const norm = tabs.filter((T) => !isPg(T));
-  const hide = lpPhoneCfg().hide;
-  const anyTab = (T) => (T.sections || []).some(has);
-  const cats = LP_CATS.filter((c) => !hide[c] && (c === 'all' ? norm.some(anyTab) : norm.some((T) => (T.sections || []).some((s) => lpSecCat(s) === c && has(s))))).concat(pages.map((T) => 'tab:' + T.id));
+  tabs = tabs.filter((T) => pages.indexOf(T) < 0);
+  const hide = lpPhoneCfg().hide, anyTab = (T) => (T.sections || []).some(has);
+  const cats = LP_CATS.filter((c) => !hide[c] && (c === 'all' ? tabs.some(anyTab) : tabs.some((T) => (T.sections || []).some((s) => lpSecCat(s) === c && has(s))))).concat(pages.map((T) => 'tab:' + T.id));
   if (!cats.length) return null;
-  const cat = cats.indexOf(LP_PH.cat) >= 0 ? LP_PH.cat : cats[0];
+  const cat = cats.indexOf(st.cat) >= 0 ? st.cat : cats[0];
+  // Tümü (oda oda, o sekmedeki her şey tablettekiyle aynı sırada) ve ayrı düğmeli sekme: sekme olduğu gibi tek sütunda
   const pg = cat.indexOf('tab:') === 0 ? pages.filter((T) => 'tab:' + T.id === cat)[0] : null;
-  // Işıklar ve Tümü sayfalarında üstte oda düğmeleri: Işıklar o odanın ışıkları, Tümü o sekmedeki her şey (tablettekiyle aynı sırada)
-  const rooms = cat === 'lights' ? norm.filter((T) => (T.sections || []).some((s) => lpSecCat(s) === 'lights' && has(s))) : cat === 'all' ? norm.filter(anyTab) : [];
-  const room = rooms.some((T) => T.id === LP_PH.room) ? LP_PH.room : (rooms.some((T) => T.id === cur.id) ? cur.id : (rooms[0] ? rooms[0].id : null));
-  const secs = [], seen = {};
-  const one = rooms.length ? rooms.filter((T) => T.id === room)[0] : null;
-  if (cat === 'all' && one) {
-    const ordered = (one.sections || []).map((x, i) => [x, i]).filter((p) => has(p[0])).sort((p, q) => ((p[0].col || 0) - (q[0].col || 0)) || ((p[0].sub || 0) - (q[0].sub || 0)) || (p[1] - q[1]));
-    ordered.forEach((p) => secs.push(Object.assign({}, p[0], { col: 0, sub: 0 })));
-  } else (pg ? [pg] : one ? [one] : norm).forEach((T) => (T.sections || []).forEach((s) => {
-    if (!has(s)) return;
-    if (pg) { secs.push(Object.assign({}, s, { col: 0, sub: 0 })); return; }
-    if (lpSecCat(s) !== cat) return;
-    let ents = s.entities;
-    if (cat !== 'scenes' && !one) ents = ents.filter((x) => { const e = lpEnt(x), k = e && e.entity; if (!k) return true; if (seen[k]) return false; seen[k] = 1; return true; });
-    if (!ents.length) return;
-    secs.push(Object.assign({}, s, { col: 0, sub: 0, entities: ents, title: one ? s.title : (T.name || s.title) }));
+  if (pg || cat === 'all') {
+    const rooms = pg ? [] : tabs.filter(anyTab);
+    const room = rooms.some((T) => T.id === st.room) ? st.room : (rooms.some((T) => T.id === cur.id) ? cur.id : (rooms[0] ? rooms[0].id : null));
+    const one = pg || rooms.filter((T) => T.id === room)[0] || null, secs = [];
+    if (one) (one.sections || []).map((x, i) => [x, i]).filter((q) => has(q[0])).sort((p, q) => pg ? p[1] - q[1] : ((p[0].col || 0) - (q[0].col || 0)) || ((p[0].sub || 0) - (q[0].sub || 0)) || (p[1] - q[1]))
+      .forEach((q) => secs.push(Object.assign({}, q[0], { col: 0, sub: 0, _tid: one.id })));
+    return { tab: { id: cur.id, name: cur.name, icon: cur.icon, area: one ? one.area || null : null, columns: [1], sections: secs }, cat: cat, cats: cats, rooms: rooms, room: room, pages: pages, clim: null };
+  }
+  const rooms = cat === 'lights' ? tabs.filter((T) => (T.sections || []).some((s) => lpSecCat(s) === 'lights' && has(s))) : [];
+  const roomIds = ['all'].concat(rooms.map((T) => T.id));
+  // tek oda: "Tümü" aynı ışıkları gösterir, seçim yok (şerit çizilmez)
+  const room = rooms.length === 1 ? rooms[0].id : roomIds.indexOf(st.room) >= 0 ? st.room : (rooms.some((T) => T.id === cur.id) ? cur.id : 'all');
+  const secs = [], seen = {}, own = {};
+  const one = cat === 'lights' && room !== 'all' ? rooms.filter((T) => T.id === room)[0] : null;
+  const keyOf = (x) => { const e = lpEnt(x); return e && e.entity ? String(e.entity) : ''; };
+  const listsOf = (s) => [s.entities || []].concat((s._folds || []).map((F) => F.entities || []));
+  // telefonda gizlenen öğe (önizlemede listede kalır, _phHide) sahip sayılmaz, sayfanın adına da girmez: telefonda o öğe yok
+  const hidIn = (s, x) => Array.isArray(s._phHide) && s._phHide.indexOf(lhdItemKey(x)) >= 0;
+  // sahip: alanı olan sekme, sonra alanı olmayan oda sekmeleri, en son özet (home); koşullu (visible) kopya ancak koşulsuzu yoksa
+  const ordT = tabs.filter((T) => !!T.area).concat(tabs.filter((T) => !T.area && T.id !== 'home'), tabs.filter((T) => !T.area && T.id === 'home'));
+  if (cat !== 'scenes' && !one) [false, true].forEach((cond) => ordT.forEach((T) => (T.sections || []).forEach((s) => {
+    if (lpSecCat(s) === cat) listsOf(s).forEach((L) => L.forEach((x) => { const k = keyOf(x); if (k && !own[k] && !hidIn(s, x) && (cond || !(x && x.visible))) own[k] = T.id; }));
+  })));
+  // İklim sayfasının adı ve simgesi içindekine göre: yalnız iklim cihazları (ya da boş) "İklim", yalnız süpürge, yalnız medya,
+  // karışıksa (iklimin yanında süpürge ya da medya da varsa) "Cihazlar". Sayfanın kendisi ve yaz / kış geçişi aynı kalır.
+  const ck = {};
+  tabs.forEach((T) => (T.sections || []).forEach((s) => { if (lpSecCat(s) === 'climate') listsOf(s).forEach((L) => L.forEach((x) => { const k = lhdKind(x), e = lpEnt(x); if (k && k !== 'sub' && !hidIn(s, x) && !(S && e && e.entity && !S[e.entity])) ck[k] = 1; })); }));
+  const ckn = Object.keys(ck), clim = !ckn.length ? 'climate' : ckn.length === 1 && (ck.climate || ck.vacuum || ck.media) ? ckn[0] : 'devices';
+  (one ? [one] : tabs).forEach((T) => (T.sections || []).forEach((s) => {
+    if (lpSecCat(s) !== cat || !has(s)) return;
+    const dd = (L) => (cat !== 'scenes' && !one ? (L || []).filter((x) => { const k = keyOf(x); if (!k || hidIn(s, x)) return true; if (seen[k] || own[k] !== T.id) return false; seen[k] = 1; return true; }) : (L || []));
+    // cihazları başka sekmeye giden ara başlık (altında cihaz kalmadı) çizilmez; yalnız ara başlığı kalan bölüm de
+    const isSub = (x) => lhdKind(x) === 'sub';
+    const ents0 = dd(s.entities), cutN = ents0.length < (s.entities || []).length;
+    const ents1 = cutN ? ents0.filter((x, i) => !isSub(x) || (i + 1 < ents0.length && !isSub(ents0[i + 1]))) : ents0;
+    const ents = cutN && !ents1.some((x) => !isSub(x)) ? [] : ents1, fl = (s._folds || []).map((F) => Object.assign({}, F, { entities: dd(F.entities) })).filter((F) => F.entities.length);   // aynı cihaz gruplarda da bir kez
+    if (!ents.length && !fl.length) return;
+    secs.push(Object.assign({}, s, { col: 0, sub: 0, entities: ents, _folds: fl.length ? fl : null, title: one || cat === 'energy' ? s.title : (T.name || s.title), _tid: T.id }));
   }));
   // iklim: bütün odalar tek kutuda, oda adları küçük ara başlık (Halo ya da sade satırlar)
   if (cat === 'climate' && secs.length) {
-    const all = [];
-    secs.forEach((s) => { all.push({ subtitle: s.title || '', _catSub: true }); s.entities.forEach((x) => all.push(x)); });
+    const all = [], fl = [], mg = [], hx = [];
+    secs.forEach((s) => { all.push({ subtitle: s.title || '', _catSub: true }); mg.push([s._tid, s.id]); s.entities.forEach((x) => { if (hidIn(s, x)) hx.push(all.length); all.push(x); mg.push([s._tid, s.id]); }); (s._folds || []).forEach((F) => fl.push(F)); });
+    const srcs = secs.map((s) => s.id);
     secs.length = 0;
-    secs.push({ id: 'lhd-cat-climate', type: 'climate', title: '', col: 0, sub: 0, entities: all });
+    secs.push({ id: 'lhd-cat-climate', type: 'climate', title: '', col: 0, sub: 0, entities: all, _folds: fl.length ? fl : null, _mg: mg, _srcs: srcs, _hidIdx: hx.length ? hx : null });
   }
-  return { tab: { id: cur.id, name: cur.name, icon: cur.icon, area: one ? one.area || null : null, columns: [1], sections: secs }, cat: cat, cats: cats, rooms: rooms, room: room, pages: pages };
+  return { tab: { id: cur.id, name: cur.name, icon: cur.icon, area: one ? one.area || null : null, columns: [1], sections: secs }, cat: cat, cats: cats, rooms: rooms, room: room, pages: pages, clim: clim };
+}
+// kategorinin alttaki çubuktaki ve sayfa başlığındaki adı / simgesi (İklim sayfası içindekine göre adlanır)
+const lpCatName = (cv, c) => (c === 'climate' && cv && cv.clim ? cv.clim : c);
+// telefonda (altta kategoriler) sekmenin bir bölümü hangi sayfada: { cat, room }. Bölüm boşsa ya da yoksa sekmenin ilk dolu bölümü;
+// sekmede hiç dolu bölüm yoksa null. Yönetim panelinin telefon önizlemesi seçili bölümü bununla gösterir.
+function lpPvNote(w, cv, lang) {
+  const sp = (k, v) => '<span class="pvn">' + esc(t(lang, k, v)) + '</span>';
+  return '<div class="pvw">' + (w.hid ? sp('pv_hid', { tab: w.name }) : w.chips.length ? sp('pv_where', { tab: w.name }) +
+    w.chips.map((c) => '<span class="pvc' + (c.cat === cv.cat ? ' sel' : '') + '" data-cat="' + c.cat + '">' + esc(t(lang, 'c_' + lpCatName(cv, c.cat))) + ' · ' + c.n + '</span>').join('') : sp('pv_none', { tab: w.name })) +
+    (w.sel ? sp(w.sel === 'hid' ? 'pv_selhid' : 'pv_selempty') : (w.empty && !w.hid ? sp('pv_empty') : '')) + '</div>';
+}
+function lpPhoneWhere(T, secId) {
+  if (!T) return null;
+  const has = (s) => (s.entities || []).length > 0 || (s._folds || []).some((F) => (F.entities || []).length > 0);
+  const L = (lhdNormTab(T).sections || []).filter(has), s = L.filter((x) => x.id === secId)[0] || L[0];
+  if (!s) return null;
+  if (T.phone_page) return { cat: 'tab:' + T.id, room: null };   // telefonda ayrı düğmeli sekme
+  const c = lpSecCat(s);
+  return { cat: c, room: c === 'lights' ? T.id : null };
+}
+// önizlemedeki kategori sayfasında tıklanan yer hangi sekmenin hangi bölümü: [sekme, bölüm] (yoksa null). idx: tıklanan öğenin
+// kutudaki sırası, kutunun boş yeriyse null. İklim'in tek kutusunda (_mg) öğenin kaynağı; boş yerde seçili sekmenin o sayfadaki
+// bölümü (öğeleri başka odaların başlığı altında gösterilse de), o da yoksa ilk başlığın bölümü.
+function lpPvPick(tab, S0, sid, idx) {
+  const cv = tab._cvs, mg = S0 && S0._mg;
+  let tid = S0 && S0._tid;
+  if (mg) {
+    let r = idx === null ? mg.filter((m) => m[0] === cv.cur)[0] : mg[idx];
+    if (!r && idx === null) { const k = Object.keys(cv.mine)[0]; r = k ? [cv.cur, cv.mine[k]] : mg[0]; }
+    if (!r) return null;
+    tid = r[0]; sid = r[1];
+  }
+  // seçili sekmede de olan öğe başka sekmenin başlığı altında gösteriliyorsa (aynı cihaz iki sekmede): seçili sekmedeki bölümü seçilir
+  const it0 = S0 && idx !== null ? (S0.entities || [])[idx] : null, own = it0 && !it0._catSub ? cv.mine[lhdItemKey(it0)] : '';
+  if (own) { tid = cv.cur; sid = own; }
+  return [tid, sid];
+}
+// önizlemedeki kategori sayfası: seçili sekmede olmayan öğeler (ve yalnız onlardan oluşan kutular) soluk çizilir, kopya kaydedilmez (_ph)
+function lpPvMark(cv, cur) {
+  const mine = {}, lists = (s) => [s.entities || []].concat((s._folds || []).map((F) => F.entities || []));
+  (lhdNormTab(cur).sections || []).forEach((s) => { if (lpSecCat(s) === cv.cat) lists(s).forEach((L) => L.forEach((x) => { const k = lhdItemKey(x); if (k && !mine[k]) mine[k] = s.id; })); });
+  const dim = (x) => Object.assign(typeof x === 'string' ? { entity: x } : {}, typeof x === 'string' ? {} : x, { _oth: true });
+  const oth = (x, tid) => tid !== cur.id && !(x && x._catSub) && !mine[lhdItemKey(x)];
+  const secs = (cv.tab.sections || []).map((s) => {
+    const mg = s._mg, tidOf = (i) => (mg ? (mg[i] || [])[0] : s._tid);
+    const E = (s.entities || []).map((x, i) => ((x && x._catSub ? tidOf(i) !== cur.id : oth(x, tidOf(i))) ? dim(x) : x));
+    const F = s._folds ? s._folds.map((G) => Object.assign({}, G, { entities: (G.entities || []).map((x) => (oth(x, s._tid) ? dim(x) : x)) })) : s._folds;
+    // İklim'in tek kutusu: seçili sekmenin bölümü, öğeleri başka odaların başlığı altında olsa da kutunun bölümlerinden (seçili çerçevesi)
+    const srcs = mg && s._srcs ? s._srcs.concat(Object.keys(mine).map((k) => mine[k]).filter((id, i, a) => s._srcs.indexOf(id) < 0 && a.indexOf(id) === i)) : s._srcs;
+    return Object.assign({}, s, { entities: E, _folds: F, _srcs: srcs, _oth: !mg && s._tid !== cur.id && E.every((x) => !!x && !!x._oth) });
+  });
+  return Object.assign({}, cv.tab, { sections: secs, _ph: true, _cvs: { cur: cur.id, mine: mine } });   // mine: öğe anahtarı → seçili sekmedeki bölümü
 }
 
 // Telefona özel ayarlar (v0.22). Sekmeler ve cihazlar tablet ile ortak; telefonda çizilirken sekmenin bir kopyası kurulur:
-//   settings.phone.secs[bölüm] = { hide: true, look: 'tiles' | 'rows', cols: 2-6, hide_items: [öğe anahtarı (lhdItemKey)], item_order: [öğe anahtarları] }
+//   settings.phone.secs[bölüm] = { hide: true, look: 'tiles' | 'rows' | 'rows2', cols: 2-6, hide_items: [öğe anahtarı (lhdItemKey)], item_order: [öğe anahtarları],
+//                                  folds: [{ name, icon, items: [öğe anahtarları] }] (katlanır gruplar, bölümün sonunda sırayla) }
 //   settings.phone.tabs = { order: [sekme], hide: { sekme: true }, names: { sekme: ad }, icons: { sekme: simge } }   (oda düğmeleri)
 //   settings.phone.style = { icon_style, icon_tint, climate_style, bg, background }   (lpPhoneMerge)
 //   settings.phone.order[sekme] = [bölüm kimlikleri]   (telefondaki sıra; yoksa kolon kolon)
 // Kopyada bütün bölümler tek kolonda (telefon zaten alt alta dizer), gizli bölümler yok. Düzenleme önizlemesinde gizli öğeler
 // soluk görünür (sıra numaraları bozulmasın diye listede kalır), normal panoda hiç çizilmez. _ph işaretli kopya kaydedilmez.
+// katlanır grupların açık/kapalı durumu bu tarayıcıda (localStorage lhd-fold)
+function lpFoldMap() { try { const v = JSON.parse(localStorage.getItem('lhd-fold') || '{}'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } }
+function lpFoldOpen(id) { return lpFoldMap()[id] === 1; }
+function lpFoldSet(id, o) { const m = lpFoldMap(); if (o) m[id] = 1; else delete m[id]; try { localStorage.setItem('lhd-fold', JSON.stringify(m)); } catch (e) {} }
 function lpPhoneOv() { const p = lpSettings().phone; return lhdIsObj(p) ? p : {}; }
-function lpPhoneTab(T, edit) {
+function lpPhoneTab(T, edit, folds) {
   if (!T) return T;
   const P = lpPhoneOv(), SO = lhdIsObj(P.secs) ? P.secs : {}, OR = lhdIsObj(P.order) ? P.order : {};
   const ord = Array.isArray(OR[T.id]) && OR[T.id].length ? OR[T.id] : null;
@@ -353,9 +598,20 @@ function lpPhoneTab(T, edit) {
     const c = Object.assign({}, s, { col: 0, sub: 0 });
     if (Array.isArray(o.item_order) && o.item_order.length) c.entities = lhdOrderBy(s.entities || [], o.item_order, lhdItemKey);   // telefona özel öğe sırası
     if (o.look === 'tiles' || o.look === 'rows') c._phLook = o.look;
+    if (o.look === 'rows2') { c._phLook = 'rows'; c._phBc = 2; }   // ikili sıra: iki çubuk yan yana (v0.29)
     const n = parseInt(o.cols, 10); if (n >= 2 && n <= 6) c._phCols = n;
     const hi = Array.isArray(o.hide_items) ? o.hide_items.filter((x) => typeof x === 'string') : [];
     if (hi.length) { if (edit) c._phHide = hi; else c.entities = (c.entities || []).filter((x) => hi.indexOf(lhdItemKey(x)) < 0); }
+    // katlanır gruplar (v0.29): her grubun öğeleri bölümün sonunda, dokununca açılan bir satırda. Düzenleme önizlemesinde öğeler yerinde kalır
+    const FL = Array.isArray(o.folds) ? o.folds.filter((g) => lhdIsObj(g) && Array.isArray(g.items) && g.items.length) : [];
+    if (FL.length && (!edit || folds)) {   // düzenlemede de "Grupları göster" açıksa (v0.29.6)
+      c._folds = [];
+      FL.forEach((g, gj) => {
+        const inG = (x) => g.items.indexOf(lhdItemKey(x)) >= 0, fe = (c.entities || []).filter(inG);
+        c.entities = (c.entities || []).filter((x) => !inG(x));
+        if (fe.length) c._folds.push(Object.assign({}, c, { title: '', entities: fe, _folds: null, _fk: s.id + '#' + gj, _foldName: typeof g.name === 'string' ? g.name : '', _foldIcon: typeof g.icon === 'string' ? g.icon : '' }));
+      });
+    }
     out.push(c);
   });
   return Object.assign({}, N, { v: 2, sections: out, _ph: true });
@@ -411,9 +667,24 @@ const LP_EMB_H = { 1: 96, 1.5: 144, 2: 192 };
 // Halo kartının yazı ve simge boyutu (öğenin text_size / icon_size), kartın içine eklenen stil
 function lpHaloStyle(it) {
   const T = { s: [13, 11], m: [16, 13.5], l: [20, 16] }[it.text_size], I = { s: [56, 32], m: [74, 44], l: [90, 54] }[it.icon_size];
-  let css = ':host{height:100%}ha-card{height:100%;box-sizing:border-box}.compact .top{height:100%;min-height:80px}';
+  // natural: kart kutuyu doldurmaz, kendi boyunda kalır (kart olarak eklenmiş Halo sensör kartlarıyla aynı görünüm, v0.35)
+  let css = it.natural ? '' : ':host{height:100%}ha-card{height:100%;box-sizing:border-box}.compact .top{height:100%;min-height:80px}';
   if (T) css += '.name{font-size:' + T[0] + 'px;line-height:' + Math.round(T[0] * 1.4) + 'px}.sec{font-size:' + T[1] + 'px;line-height:' + Math.round(T[1] * 1.35) + 'px;max-height:none}';
   if (I) css += '.ic{width:' + I[0] + 'px;height:' + I[0] + 'px;--mdc-icon-size:' + I[1] + 'px}.ic svg{width:' + I[1] + 'px;height:' + I[1] + 'px}.txt{left:' + (I[0] + 12) + 'px}';
+  // yüksek (1,5 ya da 2 satır) hâle kartı: kart uzar, simge diğer kartlardaki gibi sol üst köşede kalır (v0.35.1)
+  const HH = LP_EMB_H[it.height];
+  if (HH && +it.height >= 1.5) css += '.compact .top{height:' + HH + 'px}';
+  // ad ve değer yer değiştirir (swap): değer üstte, adın boyunda; ad altta küçük (ör. "6 sa 18 dk" / "Yem Saati")
+  if (it.swap) css += '.txt{display:flex;flex-direction:column-reverse}.txt .sec{font-size:' + (T ? T[0] : 14) + 'px;line-height:' + Math.round((T ? T[0] : 14) * 1.4) + 'px;font-weight:500;color:var(--primary-text-color);-webkit-line-clamp:1;max-height:none}' +
+    '.txt .name{font-size:' + (T ? T[1] : 12) + 'px;line-height:' + Math.round((T ? T[1] : 12) * 1.35) + 'px;font-weight:400;color:var(--secondary-text-color)}';
+  // çerçeve (state_colors frame): kartın kenarı ve zemini o durumun rengini alır; blink/pulse ile yanıp söner (dikkat çeksin)
+  if (it._frame) {
+    const c = String(it._frame), fx = it._frameFx, d = fx === 'blink' ? 1 : fx === 'pulse' ? 1.6 : 0;
+    css += 'ha-card{box-shadow:inset 0 0 0 2px ' + lpHexA(c, 0.95) + '}' +
+      'ha-card::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:0;background:' + lpHexA(c, 0.2) + ';box-shadow:inset 0 0 22px ' + lpHexA(c, 0.45) +
+      (d ? ';animation:lhdfr ' + d + 's ease-in-out infinite' : '') + '}' +
+      '@keyframes lhdfr{0%,100%{opacity:.25}50%{opacity:1}}@media (prefers-reduced-motion:reduce){ha-card::after{animation:none}}';
+  }
   return css;
 }
 // A4 öğe renkleri. zones: { t: [4 sınır], c: [5 renk] } (Halo kartlarındaki bölge mantığı): değer t[k]'ye eşit ya da büyükse bir üst bölge
@@ -425,12 +696,19 @@ function lpZone(it, st) {
   for (let k = 0; k < 4; k++) { const x = parseFloat(T[k]); if (!isNaN(x) && v >= x) i = k + 1; }
   return C[i] || null;
 }
-// duruma göre renk: state_colors = { entity (verilmezse öğenin varlığı), map: { durum: renk } }
-function lpMapColor(it, S) {
+// duruma göre görünüm: state_colors = { entity (verilmezse öğenin varlığı), map: { durum: renk | { color, effect, name, icon, frame } } }
+//   color  renk (#rrggbb ya da green, red...); effect  hâle hareketi: breathe, pulse, blink, still, none (yalnız hâle görünümü)
+//   name / icon  o durumda gösterilecek ad ve simge (hâle görünümü); frame  true: kartın çerçevesi de renklenir, blink/pulse ile yanıp söner
+function lpMapStyle(it, S) {
   const m = it && it.state_colors; if (!m || typeof m !== 'object' || !m.map) return null;
   const id = m.entity || it.entity, st = id && S ? S[id] : null;
-  return st ? (m.map[st.state] || null) : null;
+  if (!st) return null;
+  const v = m.map[st.state];
+  if (typeof v === 'string') return v ? { color: v } : null;
+  return lhdIsObj(v) ? v : null;
 }
+function lpMapColor(it, S) { const o = lpMapStyle(it, S); return o && typeof o.color === 'string' && o.color ? o.color : null; }
+const LP_HALO_FX = ['breathe', 'pulse', 'blink', 'still', 'none'];
 // Halo kartının hale rengi (Halo'nun kendi renk adlarıyla da verilebilir: green, blue...)
 const LP_HALO_RGB = { green: '#28BE64', blue: '#008CFF', ice: '#78D7FF', yellow: '#FFCD28', orange: '#FF8C1E', red: '#FF3737', purple: '#A064FF', grey: '#969696' };
 function lpHexA(c, a) { const m = /^#?([0-9a-f]{6})$/i.exec(String(c || '')); if (!m) return c; const n = parseInt(m[1], 16); return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')'; }
@@ -457,10 +735,23 @@ function lpValText(h, st, lang) {
     if (left !== null && !isNaN(left)) return lpDur(left);
   }
   if (st.state === 'unavailable') return t(lang, 'unavailable');
+  if (a.lhd_cycle === true) { const c = lpCyLabel(h, st, lang); if (c) return c; }   // makine durumu: "Çalışıyor · 32 dk" (src/cycle.js)
   if (h && typeof h.formatEntityState === 'function') { try { const v = h.formatEntityState(st); if (v !== undefined && v !== null && v !== '') return String(v); } catch (e) {} }
   if (st.state === 'unknown') return '—';
   const s = TXT[lang] && TXT[lang][st.state] ? t(lang, st.state) : st.state;
   return a.unit_of_measurement ? s + ' ' + a.unit_of_measurement : s;
+}
+
+// saat biçimi: yalnız Home Assistant'ta açıkça 12 saat seçildiyse (hass.locale.time_format === '12') 12 saat; bunun dışında
+// ('24', dile göre, sisteme göre, ayar yok) her zaman 24 saat. Dile göre 12 saate geçmek panoda ÖÖ / ÖS eki çıkardığı için bırakıldı (v0.36.0b3)
+function lpAmPm(h) {
+  const lc = (h && h.locale) || {};
+  return lc.time_format === '12';
+}
+// ÖÖ / ÖS (AM / PM) panonun dilinde; Intl yoksa AM / PM
+function lpDayPeriod(d, lang) {
+  try { const p = new Intl.DateTimeFormat(lang, { hour: 'numeric', hour12: true }).formatToParts(d).filter((x) => x.type === 'dayPeriod')[0]; if (p && p.value) return p.value; } catch (e) {}
+  return d.getHours() < 12 ? 'AM' : 'PM';
 }
 
 class IsmetHomeCard extends HTMLElement {
@@ -471,6 +762,12 @@ class IsmetHomeCard extends HTMLElement {
     if (!c.demo || !c.demo_mount) return IsmetLightPopup.open(h, id, item, room);
     const ph = lpIsPhone(c), ds = c.demo_settings || {}, pc = lhdIsObj(ds.phone) ? ds.phone : {};
     return IsmetLightPopup.open(h, id, item, room, { mount: c.demo_mount, phone: ph, sheet: ph && pc.sheet !== false });
+  }
+  _covOpen(h, id, item) {
+    const c = this._config;
+    if (!c.demo || !c.demo_mount) return IsmetCoverPopup.open(h, id, item);
+    const ph = lpIsPhone(c), ds = c.demo_settings || {}, pc = lhdIsObj(ds.phone) ? ds.phone : {};
+    return IsmetCoverPopup.open(h, id, item, { mount: c.demo_mount, phone: ph, sheet: ph && pc.sheet !== false });
   }
   // önizlemede bir ışığın penceresini aç (yanan ışık öncelikli)
   lhdDemoPop() {
@@ -483,6 +780,7 @@ class IsmetHomeCard extends HTMLElement {
 
   set hass(h) {
     const first = !this._hass;
+    if (h && !(this._config && this._config.demo) && lpEnVirtUsed()) { lpEnEnsure(h); h = lpEnVirt(h); }   // enerji değerleri (sanal sensörler) panoda kullanılıyorsa
     this._hass = h;
     // Otomatik kur önizlemesi (hayali ev): sahte hass ile çizilir, panonun kayıtlı verisine ve LEC'e dokunulmaz
     if (first && this._config && this._config.demo) { this._render(); return; }
@@ -490,19 +788,25 @@ class IsmetHomeCard extends HTMLElement {
     IsmetLightPopup.update(h);
     IsmetCardPopup.update(h);
     if (!this._sig) return;
-    (this._embeds || []).forEach((e) => { e.hass = h; });
+    (this._embeds || []).forEach((e) => { e.hass = e._lpCy ? lpCyHass(h, e._lpCy, this._lang) : h; });
+    if (this._ens && this._ens.length) { const L = this._enIds || []; for (let i = 0; i < L.length; i++) if (h.states[L[i]] !== this._enLast[L[i]]) { this._enPaint(false); break; } }
+    if (this._enP && this._enP.act && h.states[this._enP.act] !== this._enP.actSt) this._enP.draw();
+    if (this._enP && this._enP.cy && h.states[this._enP.cy] !== this._enP.cySt) this._enP.draw();   // makine durumu değişti
     const w = this._watched || [];
     for (let i = 0; i < w.length; i++) if (h.states[w[i]] !== this._last[w[i]]) { this._render(); return; }
     const m = this._missing || [];
     for (let i = 0; i < m.length; i++) if (h.states[m[i]]) { this._render(); return; }
+    // watt rozeti: sensörü henüz bulunmayan karo varsa yeni varlık gelince yeniden bakılır (lpEnTileP)
+    if ((this._enNoP || []).length && Object.keys(h.states).length !== LP_EN.tpN) { this._render(); return; }
   }
   connectedCallback() {
+    if (LP_CARDS.indexOf(this) < 0) LP_CARDS.push(this);
     // yeni sürüm uyarısı (src/store.js): yalnız gerçek pano sayar, yönetim panelindeki önizleme kartı saymaz
     if (!this._nw && !(this._config && this._config.demo)) { this._nw = 1; lhdNewerUse(true, this._hass ? pickLang(this._hass) : null); }
     if (!this._unsub) this._unsub = STORE.onChange((d) => {
       this._def = null;
       const st = (d && d.settings) || {};
-      if (!this._config.edit && !this._config.demo) IsmetScale.set(st.canvas || null, st.kiosk || null, lpKioskBtn(this._hass, st));   // ölçek ve kiosk ayarı canlı değişsin
+      if (!this._config.edit && !this._config.demo) IsmetScale.set(st.canvas || null, st.kiosk || null, lpBgBase(lpPhoneScreen() ? lpPhoneMerge(st) : st), lpKioskBtn(this._hass, st));   // ölçek ve kiosk ayarı canlı değişsin
       this._render();
     });
     if (!this._lecUnsub) this._lecUnsub = LEC.onChange((kind) => {
@@ -511,25 +815,40 @@ class IsmetHomeCard extends HTMLElement {
       this._last = {}; if (this._sig) this._update();                       // oynayan efekt değişti: karolar ve düğmeler
     });
     if (!this._leciUnsub) this._leciUnsub = lpLecIconsSub(() => this._render());   // LEC simgeleri yüklendi
-    if (!this._mdicUnsub) this._mdicUnsub = lpMdicSub(() => { this._sig = null; this._render(); });   // renkli simge seti yüklendi
+    // renkli simge seti yüklendi: ilk çizim tarayıcıdaki simge önbelleğiyle eksiksiz yapıldıysa (full === false) baştan çizilmez,
+    // yalnız durumlar yerinde tazelenir (v0.33)
+    if (!this._mdicUnsub) this._mdicUnsub = lpMdicSub((full) => { if (full === false) { this._last = {}; if (this._sig) this._update(); } else { this._sig = null; this._render(); } });
+    if (!this._enUnsub) this._enUnsub = lpEnSub(() => { if (this._ens && this._ens.length) this._enPaint(true); this._enDot(); });   // enerji verisi yüklendi
     if (!this._clock) this._clock = setInterval(() => this._tick(), 15000);
+    // ekran açılınca (sayfa yeniden görünür) saat ve "… önce" yazıları beklemeden tazelenir (v0.35.2)
+    if (!this._vis) { this._vis = () => { if (!document.hidden && this._hass) this._tick(); }; document.addEventListener('visibilitychange', this._vis); }
     // ekran döndürülünce ya da pencere daralınca telefon ↔ tablet görünümü
-    if (!this._rsz) { this._rsz = () => { const p = lpPhoneKey(this, this._config); if (p !== this._phone) { this._phone = p; this._sig = null; this._render(); } }; window.addEventListener('resize', this._rsz); }
+    if (!this._rsz) { this._rsz = () => { const p = lpPhoneKey(this, this._config); if (p !== this._phone || this._gStale()) { this._phone = p; this._sig = null; this._render(); } else this._postSoon(); }; window.addEventListener('resize', this._rsz); }
+    // pencere değişmeden kartın genişliği değişirse (yan menü açılıp kapandı, önizleme çerçevesi): telefonda karo sütunu
+    if (!this._wRO && window.ResizeObserver) { this._wRO = new ResizeObserver(() => { const p = lpPhoneKey(this, this._config); if (p !== this._phone && this._hass) { this._phone = p; this._sig = null; this._render(); } }); this._wRO.observe(this); }
     this._phone = lpPhoneKey(this, this._config);
     if (this._hass) this._render();
   }
   disconnectedCallback() {
+    const ci = LP_CARDS.indexOf(this); if (ci >= 0) LP_CARDS.splice(ci, 1);
     if (this._nw) { this._nw = 0; lhdNewerUse(false); }
     if (this._unsub) { this._unsub(); this._unsub = null; }
     if (this._lecUnsub) { this._lecUnsub(); this._lecUnsub = null; }
     if (this._leciUnsub) { this._leciUnsub(); this._leciUnsub = null; }
     if (this._mdicUnsub) { this._mdicUnsub(); this._mdicUnsub = null; }
+    if (this._enUnsub) { this._enUnsub(); this._enUnsub = null; }
+    this._enClose(true);
+    clearTimeout(this._enT); this._enT = null;
+    clearInterval(this._tipT); this._tipT = null;
     clearInterval(this._clock); this._clock = null;
+    if (this._vis) { document.removeEventListener('visibilitychange', this._vis); this._vis = null; }
     clearInterval(this._tmr); this._tmr = null;
     clearInterval(this._camT); this._camT = null;
     if (this._rsz) { window.removeEventListener('resize', this._rsz); this._rsz = null; }
+    if (this._wRO) { this._wRO.disconnect(); this._wRO = null; }
     if (this._edMove) { window.removeEventListener('pointermove', this._edMove); window.removeEventListener('pointerup', this._edUp); window.removeEventListener('pointercancel', this._edUp); this._edMove = null; }
     if (this._edRO) { this._edRO.disconnect(); this._edRO = null; }
+    lpTplOff(this._tplCb); clearTimeout(this._tplT); this._tplT = null;   // şablon geri çağrısı (geri takılınca _tx yeniden ekler)
     this._sig = null;   // geri takılınca baştan kurulsun (dinleyiciler yeniden bağlansın)
   }
 
@@ -545,13 +864,61 @@ class IsmetHomeCard extends HTMLElement {
     return this._def;
   }
   _tick() {
-    const c = this.shadowRoot && this.shadowRoot.querySelector('.clock'); if (c) c.textContent = this._time();
+    this._headerPaint();
     (this._pets || []).forEach((el) => lpPetPaint(el, this._lang, Date.now()));   // "2 sa önce", durum rengi
     if (this._ticks % 4 === 0 && this._hasAgo) this._repaint();                       // "son değişim" ikinci satırları
+    if (this._ticks % 4 === 3 && this._ens && this._ens.length) this._enPaint(true);  // enerji: dakikada bir (veri 5 dk'da bir tazelenir)
+    if (this._ticks % 4 === 1) this._enDot();
     this._ticks = (this._ticks || 0) + 1;
     if (this._ticks % 20 === 0 && this._def && this._hass) { this._def = null; this._render(); }   // otomatik düzen 5 dk'da bir tazelenir
   }
-  _time() { const d = new Date(); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+  _time() {
+    const d = new Date(), mm = ('0' + d.getMinutes()).slice(-2);
+    if (!lpAmPm(this._hass)) return ('0' + d.getHours()).slice(-2) + ':' + mm;
+    // 12 saat: saat sıfırsız (HA gibi), ÖÖ/ÖS yanında yarım boyda (saat kutusu telefonda da taşmaz)
+    return (d.getHours() % 12 || 12) + ':' + mm + '<small style="font-size:0.45em;font-weight:600;margin-left:0.2em;opacity:0.75">' + esc(lpDayPeriod(d, pickLang(this._hass))) + '</small>';
+  }
+  _headerHtml() {
+    const c = this._header || lpHeaderCfg(), h = this._hass, lang = this._lang || pickLang(h);
+    if (!c.date && !c.weather) return c.clock ? this._time() : '';
+    let html = c.clock ? '<span class="htime">' + this._time() + '</span>' : '';
+    if (c.date) { const d = new Date(), loc = lang === 'tr' ? 'tr-TR' : 'en-GB';
+      html += '<span class="hdate">' + esc(d.toLocaleDateString(loc, { weekday: 'short' }) + ', ' + d.toLocaleDateString(loc, { day: 'numeric', month: 'short' })) + '</span>'; }
+    if (c.weather) {
+      const st = h.states[c.entity], a = (st && st.attributes) || {}, ok = st && st.state !== 'unavailable' && st.state !== 'unknown';
+      const condition = !c.entity ? t(lang, 'weather_source') : !st || st.state === 'unavailable' ? t(lang, 'unavailable') : st.state === 'unknown' ? '—' :
+        LP_WEATHER_IC[st.state] ? t(lang, 'weather_' + st.state) : lpValText(h, st, lang);
+      const temp = ok && typeof a.temperature === 'number' && isFinite(a.temperature) ? a.temperature.toLocaleString(lang === 'tr' ? 'tr-TR' : 'en-GB', { maximumFractionDigits: 1 }) + '°' : '';
+      const text = (temp ? temp + ' · ' : '') + condition;
+      html += '<span class="hweather" title="' + esc(((a.friendly_name || c.entity) ? (a.friendly_name || c.entity) + ': ' : '') + text) + '">' +
+        lpIcon('mdi:weather-' + (ok && LP_WEATHER_IC[st.state] ? LP_WEATHER_IC[st.state] : 'cloudy')) + (temp ? '<b class="htemp">' + esc(temp) + '</b>' : '') + '<span>' + esc(condition) + '</span></span>';
+    }
+    return html;
+  }
+  _headerPaint() {
+    const c = this.shadowRoot && this.shadowRoot.querySelector('.clock');
+    if (c) { const html = this._headerHtml(); if (this._headerLast !== html) { c.innerHTML = html; this._headerLast = html; } }
+  }
+
+  // telefon önizlemesi (kategoriler): yönetim panelinde sekme ya da bölüm değişince o bölümün telefondaki sayfası; önizlemedeki
+  // çubuğa / oda hapına dokunulunca o sayfa (bir sonraki seçime kadar)
+  _pvState(tab) {
+    const key = (this._config.tab || '') + '|' + (this._config.selected || '');
+    if (this._pvKey !== key) { this._pvKey = key; const w = lpPhoneWhere(tab, this._config.selected); if (w) this._pvc = w; }
+    return this._pvc || { cat: null, room: null };
+  }
+  // önizlemenin üstündeki not: seçili sekmenin öğeleri telefonda hangi sayfalarda, boş / gizli bölümler
+  _pvWhere(tabs, tab) {
+    const has = (s) => (s.entities || []).length > 0 || (s._folds || []).some((F) => (F.entities || []).length > 0);
+    const cnt = {}, raw = this._tabs().filter((x) => x.id === tab.id)[0], sel = this._config.selected || '';
+    (lhdNormTab(tab).sections || []).forEach((s) => {
+      const hi = s._phHide || [], n = (s.entities || []).filter((x) => hi.indexOf(lhdItemKey(x)) < 0).length + (s._folds || []).reduce((a, F) => a + (F.entities || []).length, 0);
+      if (n) cnt[lpSecCat(s)] = (cnt[lpSecCat(s)] || 0) + n;
+    });
+    const ps = (tab.sections || []).filter((s) => s.id === sel)[0], inRaw = !!raw && (lhdNormTab(raw).sections || []).some((s) => s.id === sel);
+    return { name: tab.name || '', hid: !tabs.some((x) => x.id === tab.id), chips: LP_CATS.filter((c) => cnt[c]).map((c) => ({ cat: c, n: cnt[c] })),
+      empty: (tab.sections || []).some((s) => !has(s)), sel: !sel ? '' : ps ? (has(ps) ? '' : 'empty') : (inRaw ? 'hid' : '') };
+  }
 
   _render() {
     if (!this._hass) return;
@@ -571,7 +938,7 @@ class IsmetHomeCard extends HTMLElement {
     if (lpIsPhone(this._config)) {
       const ed = !!(this._config && this._config.edit), PT = lhdIsObj(lpPhoneOv().tabs) ? lpPhoneOv().tabs : {};
       const NM = lhdIsObj(PT.names) ? PT.names : {}, IC = lhdIsObj(PT.icons) ? PT.icons : {}, HD = lhdIsObj(PT.hide) ? PT.hide : {};
-      allTabs = tabs.map((T) => { let x = lpPhoneTab(T, ed); if ((typeof NM[T.id] === 'string' && NM[T.id]) || (typeof IC[T.id] === 'string' && IC[T.id])) x = Object.assign({}, x, NM[T.id] ? { name: NM[T.id] } : {}, IC[T.id] ? { icon: IC[T.id] } : {}); return x; });
+      allTabs = tabs.map((T) => { let x = lpPhoneTab(T, ed, !!(this._config && this._config.folds)); if ((typeof NM[T.id] === 'string' && NM[T.id]) || (typeof IC[T.id] === 'string' && IC[T.id])) x = Object.assign({}, x, NM[T.id] ? { name: NM[T.id] } : {}, IC[T.id] ? { icon: IC[T.id] } : {}); return x; });
       const vis = lhdOrderBy(allTabs.filter((T) => !HD[T.id]), PT.order);
       tabs = vis.length ? vis : allTabs;
     }
@@ -581,16 +948,25 @@ class IsmetHomeCard extends HTMLElement {
     // telefonda altta kategoriler: sayfa bütün sekmelerden kurulur (düzenleme önizlemesinde değil)
     // düzenleme önizlemesinde de telefon seçenekleri görünür; kategori sayfası yerine sekmenin kendisi düzenlenir
     const pc = lpPhoneCfg(), ph = lpIsPhone(this._config) && !this._config.edit;
-    this._cat = ph && pc.nav === 'cats' ? lpCatView(tabs, tab) : null;
-    const view = this._cat ? this._cat.tab : tab;
+    // yönetim panelinin telefon önizlemesi (v0.36, #24): telefondaki kategori sayfasının aynısı; hangi sayfa olduğu önizlemenin
+    // kendi durumunda (seçili bölümün telefondaki sayfası ya da önizlemede dokunulan kategori / oda), panoyu etkilemez
+    const pve = lpIsPhone(this._config) && !!this._config.edit && pc.nav === 'cats';
+    this._cat = ph && pc.nav === 'cats' ? lpCatView(tabs, tab, null, S) : (pve ? lpCatView(tabs, tab, this._pvState(tab), S) : null);
+    let view = this._cat ? this._cat.tab : tab;
+    if (pve && this._cat) view = Object.assign(lpPvMark(this._cat, tab), { _pvw: this._pvWhere(tabs, tab) });
     // iskeleti değiştiren her şey: sekme ayarı, mevsim, dil, var olan cihazlar
     const present = [], vis = [];
-    (view.sections || []).forEach((s) => (s.entities || []).forEach((x) => {
-      const e = lpEnt(x); if (e && S[e.entity]) present.push(e.entity);
+    const allOf = (s) => (s.entities || []).concat.apply(s.entities || [], (s._folds || []).map((F) => F.entities || []));   // katlanır gruplardakiler de
+    (view.sections || []).forEach((s) => allOf(s).forEach((x) => {
+      const e = lpEnt(x); if (e && S[e.entity]) { present.push(e.entity); if (lhdKind(x) === 'scene') { const a = S[e.entity].attributes || {}; vis.push([a.friendly_name || '', a.icon || '']); } }   // düğmenin adı / simgesi HA'dan (iskelette yazılı)
       if (x && x.visible) vis.push(lpVisible(x.visible, S));   // koşullu öğe: koşul değişince iskelet yeniden kurulur
-      if (x && x.state_colors) vis.push(lpMapColor(x, S));      // duruma göre renk (Halo kartı yeniden kurulur)
+      if (x && x.state_colors) vis.push(JSON.stringify(lpMapStyle(x, S)));      // duruma göre görünüm (Halo kartı yeniden kurulur)
+      if (e && S[e.entity] && String(e.entity).indexOf('climate.') === 0) vis.push((S[e.entity].attributes.hvac_modes || []).indexOf('cool') >= 0 ? 'ac' : 'cl');   // klima mı petek mi (Yaz / Kış)
+      if (e && lpCyIs(S[e.entity])) vis.push('cy');   // makine durumu: sayfa açılırken ulaşılamıyorsa (HA yeni başladı) gelince kart yeniden kurulur (katman, yazı, ad)
+      if (e && lpEnIsVal(e.entity) && !(x && Array.isArray(x.extra))) vis.push(lpEnHaloExtra(e.entity, S).join(','));   // enerji Halo kartının yan değerleri (kullanılabilir olanlar)
     }));
-    const sig = JSON.stringify([view, pc, this._cat ? [this._cat.cat, this._cat.room] : 0, season, lang, present, vis, tabs.map((x) => [x.id, x.name, x.icon, !!x.phone_page, !!x.admin_only]), lpHas('lemur-hd-climate-card'), LEC.installed(h), lpLecNav(h), lpIsPhone(this._config), !!this._config.edit, this._config.selected || '', !!LP_LECI.map, lpIconMode(), lpIconTint(), lpIconTintLight(), !!LP_MDIC.map, lpNavCfg(), lpClimStyle(), lpBrightCfg()]);
+    const sig = JSON.stringify([view, pc, this._cat ? [this._cat.cat, this._cat.room, this._cat.clim] : 0, season, lang, present, vis, tabs.map((x) => [x.id, x.name, x.icon, !!x.phone_page, !!x.admin_only, x.temperature_sensor, x.humidity_sensor, x.presence_sensor, x.bg ? x.bg.mode + (x.bg.color || '') : 0]), JSON.stringify(lpSettings().bg || 0), lpHas('lemur-hd-climate-card'), LEC.installed(h), lpLecNav(h), lpIsPhone(this._config) && this._config.edit ? lpPhoneKey(this, this._config) : lpIsPhone(this._config), !!this._config.edit, this._config.selected || '', !!LP_LECI.map, lpIconMode(), lpIconTint(), lpIconTintLight(), LP_MDIC.gen || 0, lpNavCfg(), lpClimStyle(), lpBrightCfg(), lpHeaderCfg(), lpEnBadge(), ((STORE.data && STORE.data.settings && STORE.data.settings.canvas) || {}).width || 0]);   // kanvas genişliği: karo sütun sayısı (tileGrid)
+    if (lpEnBadge() && (this._enNoP || []).some((x) => lpEnTileP(h, x))) this._sig = null;   // rozetsiz bir karonun güç sensörü geldi
     if (sig !== this._sig) { this._sig = sig; this._build(view, tabs, lang, season); }
     this._update();
   }
@@ -598,28 +974,29 @@ class IsmetHomeCard extends HTMLElement {
   // --- iskelet ---
   _build(tab, tabs, lang, season) {
     tab = lhdNormTab(tab);
+    this._gTab = null;   // ızgara çizilirse yeniden atanır (_gStale)
     const h = this._hass, S = h.states;
     if (this.getAttribute('lang') !== lang) this.setAttribute('lang', lang);
-    const tiles = [], tileItems = [], rows = [], embeds = [], vals = [], cards = [], visW = [], ssItems = [], clrs = [], cams = [];
+    const tiles = [], tileItems = [], rows = [], rowIt = [], embeds = [], vals = [], cards = [], visW = [], ssItems = [], clrs = [], cams = [], ens = [];
     // şablonlu (A6) sabit yazılar: yer tutucu span, _update'te doldurulur
     const txs = (s) => (lpIsTpl(s) ? '<span data-tx="' + esc(s) + '">…</span>' : esc(s));
     const lecRooms = {};   // bu sekmede LEC'ten oynayan efekti sorulacak odalar
     // ayarda olup şu an HA'da olmayan cihazlar: gelince (ör. HA yeniden başladıktan sonra) pano yeniden kurulur
     this._missing = [];
-    (tab.sections || []).forEach((s) => (s.entities || []).forEach((x) => { const e = lpEnt(x); if (e && !S[e.entity]) this._missing.push(e.entity); }));
+    (tab.sections || []).forEach((s) => (s.entities || []).concat.apply(s.entities || [], (s._folds || []).map((F) => F.entities || [])).forEach((x) => { const e = lpEnt(x); if (e && !S[e.entity]) this._missing.push(e.entity); }));
     const edit = !!this._config.edit, selected = this._config.selected || '';
     const phone = lpIsPhone(this._config);
     let curSec = '';
     // her öğe hangi bölümün kaçıncı öğesi: düzenleme modunda sürükle-bırak için
     const mark = (i) => ' data-sec="' + esc(curSec) + '" data-idx="' + i + '"';
     // düzenleme modunda koşulu şu an sağlanmayan öğe soluk görünür (normal panoda hiç çizilmez, yer kaplamaz)
-    const hidA = (it) => (it._hid ? ' data-hid="1"' : '');
+    const hidA = (it) => (it._hid ? ' data-hid="1"' : '') + (it._oth ? ' data-oth="1"' : '');   // önizlemede başka sekmenin öğesi (soluk)
     // değer karosu (sensör, zamanlayıcı...): simge, değer, ad. Çubuk görünümünde yatay çubuk
     const valTile = (it, bar, c) => {
       vals.push(it);
       const ic = lpIsLecIcon(it.icon) ? lpIcon(it.icon) : '<span class="lic mdic"></span>';
       if (bar) return '<div class="bar val" data-val="' + esc(it.entity) + '" data-vi="' + (vals.length - 1) + '"' + lpStyleA(lpItemStyle(it, 'bar', c)) + hidA(it) + mark(it._i) + '>' + ic + '<div class="bt"><div class="nm"></div><div class="pc"></div></div></div>';
-      return '<div class="tile val' + (c && lpWide(it, c) ? ' wide" data-wide="1' : '') + '" data-val="' + esc(it.entity) + '" data-vi="' + (vals.length - 1) + '"' + lpStyleA(lpItemStyle(it, 'val', c)) + hidA(it) + mark(it._i) + '>' + ic + '<div class="vl"></div><div class="nm"></div>' + (it.secondary ? '<div class="sl"></div>' : '') + '</div>';
+      return '<div class="tile val' + (lpEnIsVal(it.entity) ? ' entl' : '') + (c && lpWide(it, c) ? ' wide" data-wide="1' : '') + '" data-val="' + esc(it.entity) + '" data-vi="' + (vals.length - 1) + '"' + lpStyleA(lpItemStyle(it, 'val', c)) + hidA(it) + mark(it._i) + '>' + ic + '<div class="vl"></div><div class="nm"></div>' + (it.secondary ? '<div class="sl"></div>' : '') + '</div>';
     };
     const emb = (tag, cfg, id, i, it) => {
       if (!lpHas(tag)) { rows.push(id); return '<div class="row" data-row="' + esc(id) + '"' + mark(i) + '></div>'; }
@@ -638,11 +1015,12 @@ class IsmetHomeCard extends HTMLElement {
     // eylem öğesi (düğme) karo ya da satır görünümünde: dokununca düğme gibi çalışır (data-scene)
     const actEl = (s, it, look, c) => {
       const st = it.entity ? S[it.entity] : null, cc = it.color || '#5B8DEF';
+      if (st && (!it.name || !it.icon) && visW.indexOf(it.entity) < 0) visW.push(it.entity);   // ad / simge HA'dan: değişince imza yeniden hesaplanır
       const name = it.name || (st ? st.attributes.friendly_name || it.entity : '');
       const icon = it.icon || (st && st.attributes.icon) || 'mdi:play';
       const ic = lpIcon(icon, 'acti', 'color:' + esc(cc));
-      if (look === 'row') return '<div class="vrow act" style="--sc:' + esc(cc) + ';' + lpItemStyle(it, 'row', 0) + '" data-scene="' + esc(s.id) + ':' + it._i + '"' + hidA(it) + mark(it._i) + '>' + ic + '<span class="rn">' + txs(name) + '</span></div>';
-      return '<div class="tile act" style="--sc:' + esc(cc) + ';' + lpItemStyle(it, 'tile', c) + '" data-scene="' + esc(s.id) + ':' + it._i + '"' + hidA(it) + mark(it._i) + '>' + ic + '<div class="nm">' + txs(name) + '</div></div>';
+      if (look === 'row') return '<div class="vrow act" style="--sc:' + esc(cc) + ';' + lpItemStyle(it, 'row', 0) + '" data-scene="' + esc(s._fk || s.id) + ':' + it._i + '"' + hidA(it) + mark(it._i) + '>' + ic + '<span class="rn">' + txs(name) + '</span></div>';
+      return '<div class="tile act" style="--sc:' + esc(cc) + ';' + lpItemStyle(it, 'tile', c) + '" data-scene="' + esc(s._fk || s.id) + ':' + it._i + '"' + hidA(it) + mark(it._i) + '>' + ic + '<div class="nm">' + txs(name) + '</div></div>';
     };
     const withIdx = (arr, norm) => (arr || []).map((x, i) => { const e = norm(x); return e ? Object.assign({ _i: i }, e) : null; }).filter(Boolean);
     // Bölüm serbest: öğeler sırayla, kendi türüne göre çizilir. Art arda gelen aynı türden öğeler bir grup olur:
@@ -657,7 +1035,7 @@ class IsmetHomeCard extends HTMLElement {
       // telefon seçeneği Işıklar: Tek sıra (her öğe bir satır, kaydırarak parlaklık) ya da Karo; yoksa bölümün ayarı
       const pl = phone ? (s._phLook || lpPhoneCfg().lights) : 'auto';   // bölümün telefona özel görünümü önce gelir
       if (pl === 'rows' || (pl !== 'tiles' && (s.look === 'bar' || (s.look === 'phone' && phone)))) {
-        const want = s.bar_columns || (items.length > 12 ? 3 : 2), bc = pl === 'rows' ? 1 : phone ? Math.min(want, 2) : Math.max(1, Math.min(want, Math.floor((inner + 8) / 158)));
+        const want = s.bar_columns || (items.length > 12 ? 3 : 2), bc = pl === 'rows' ? (s._phBc || 1) : phone ? Math.min(want, 2) : Math.max(1, Math.min(want, Math.floor((inner + 8) / 158)));
         // tablette satırlar kutuyu doldurur ama bir çubuk kutunun altıda birinden uzun olmaz; telefonda ya da başka öğelerle birlikteyken sabit yükseklik
         const br = Math.max(6, lpGridRows(items, bc)), fillB = only && !phone;
         const dense = items.some((x) => x.size) ? ';grid-auto-flow:row dense' : '';
@@ -695,9 +1073,10 @@ class IsmetHomeCard extends HTMLElement {
         lec = ' data-lk="' + esc(k) + '" data-lroom="' + esc(room) + '" data-lfx="' + esc((it.action.data && it.action.data.effect) || '') + '"';
       }
       const st = it.entity ? S[it.entity] : null;
+      if (st && (!it.name || !it.icon) && visW.indexOf(it.entity) < 0) visW.push(it.entity);   // ad / simge HA'dan: değişince imza yeniden hesaplanır
       const name = it.name || (st ? st.attributes.friendly_name || it.entity : '');
       const icon = it.icon || (st && st.attributes.icon) || 'mdi:play';
-      return '<div class="scene' + (k ? ' lec' + (lecOn ? '' : ' na') : '') + '" style="--sc:' + esc(c) + ';' + lpItemStyle(it, 'scene', 0) + '" data-scene="' + esc(s.id) + ':' + i + '"' + lec + hidA(it) + mark(i) + '><div class="si">' + lpIcon(icon, '', 'color:' + esc(c)) + '</div>' +
+      return '<div class="scene' + (k ? ' lec' + (lecOn ? '' : ' na') : '') + '" style="--sc:' + esc(c) + ';' + lpItemStyle(it, 'scene', 0) + '" data-scene="' + esc(s._fk || s.id) + ':' + i + '"' + lec + hidA(it) + mark(i) + '><div class="si">' + lpIcon(icon, '', 'color:' + esc(c)) + '</div>' +
         (it.secondary ? '<span class="s2w"><b>' + txs(name) + '</b><i class="ss" data-ss="' + (ssItems.push(it) - 1) + '"></i></span>' : '<span>' + txs(name) + '</span>') + '</div>';
     };
     const bodyOf = (s) => {
@@ -711,7 +1090,7 @@ class IsmetHomeCard extends HTMLElement {
         const sce = it.state_colors && (it.state_colors.entity || it.entity);
         if (sce && visW.indexOf(sce) < 0) visW.push(sce);
         // telefonda gizlenen öğe (yalnız telefon düzenleme önizlemesinde listede kalır) koşulu sağlanmayan öğe gibi soluk görünür
-        const hid = (!!s._phHide && s._phHide.indexOf(lhdItemKey(x)) >= 0) || (!!it.visible && !lpVisible(it.visible, S));
+        const hid = (!!s._phHide && s._phHide.indexOf(lhdItemKey(x)) >= 0) || (!!s._hidIdx && s._hidIdx.indexOf(i) >= 0) || (!!it.visible && !lpVisible(it.visible, S));
         if (hid && !edit) return null;                                              // koşul sağlanmıyor: çizilmez, boşluk kalmaz
         // görünüm (look): eylem öğesi karo/satır, varlık öğesi düğme/satır, değer öğesi Halo kartı. Verilmezse türünün bugünkü görünümü
         const lk = it.look, d0 = it.entity ? it.entity.split('.')[0] : '';
@@ -719,19 +1098,22 @@ class IsmetHomeCard extends HTMLElement {
         if (k === 'scene' && lk === 'tile') return Object.assign(base, { _k: 'tile', _act: true }, it);
         if (k === 'scene' && lk === 'row') return Object.assign(base, { _k: 'vrow', _act: true }, it);
         if ((k === 'value' || k === 'tile') && it.entity && (lk === 'button' || lk === 'row')) return Object.assign(base, { _k: lk === 'row' ? 'vrow' : 'ebtn', _val: k === 'value' }, it);
-        if (k === 'value' && lk === 'halo' && LP_HALO_DOMAINS.indexOf(d0) >= 0) return Object.assign(base, { _k: 'halo' }, it);
+        // Stil seç'te "Sade" (climate_style rows): Halo görünümlü değer de sade satır çizilir (tam genişlik); öğenin kayıtlı görünümü değişmez
+        if (k === 'value' && lk === 'halo' && LP_HALO_DOMAINS.indexOf(d0) >= 0) return lpClimStyle() === 'rows' ? Object.assign(base, { _k: 'vrow', _val: true, _full: true }, it) : Object.assign(base, { _k: 'halo' }, it);
+        if (k === 'energy') return LP_EN_TYPES.indexOf(it.energy) >= 0 ? Object.assign(base, it, { _k: 'energy' }) : null;
         return Object.assign(base, { _k: k === 'ph' || k === 'value' ? 'tile' : k, _val: k === 'value' }, it);
       }).filter(Boolean);
       if (!all.length) return null;
       // iklim: bölümde hem klima hem petek varsa mevsime göre biri gösterilir (başlıkta Yaz/Kış düğmesi)
       const isAC = (x) => (x.kind ? x.kind === 'ac' : (S[x.entity].attributes.hvac_modes || []).indexOf('cool') >= 0);
       const cl = all.filter((x) => x._k === 'climate'), both = cl.some(isAC) && cl.some((x) => !isAC(x));
+      cl.forEach((x) => { if (visW.indexOf(x.entity) < 0) visW.push(x.entity); });   // hvac_modes gelince / değişince imza yeniden hesaplanır
       const items0 = both ? all.filter((x) => x._k !== 'climate' || (season === 'winter' ? !isAC(x) : isAC(x))) : all;
       // kategori sayfasının oda ara başlığı: altında (mevsime göre) cihaz kalmadıysa çizilmez
       const items = items0.filter((x, i, arr) => !x._catSub || (arr[i + 1] && !arr[i + 1]._catSub));
       if (!items.length) return null;
       const groups = [];
-      items.forEach((x) => { const g = groups[groups.length - 1]; if (g && g.k === x._k && (x._k === 'tile' || x._k === 'vrow' || x._k === 'pet' || x._k === 'camera')) g.items.push(x); else groups.push({ k: x._k, items: [x] }); });
+      items.forEach((x) => { const g = groups[groups.length - 1]; if (g && g.k === x._k && !g.full === !x._full && (x._k === 'tile' || x._k === 'vrow' || x._k === 'pet' || x._k === 'camera')) g.items.push(x); else groups.push({ k: x._k, items: [x], full: !!x._full }); });
       const hasTiles = groups.some((g) => g.k === 'tile'), onlyTiles = groups.length === 1 && hasTiles;
       const html = groups.map((g) => {
         if (g.k === 'tile') return tileGrid(s, g.items, onlyTiles);
@@ -743,27 +1125,37 @@ class IsmetHomeCard extends HTMLElement {
           g.items.map((x) => { cams.push(Object.assign({}, x, { _secRef: s.cam_refresh })); return '<div class="cam" data-cam="' + esc(x.entity) + '" data-cmi="' + (cams.length - 1) + '"' + hidA(x) + mark(x._i) + '><img alt="" draggable="false"><div class="cof">' + lpIcon('mdi:video-off') + '<span class="c0">' + esc(t(lang, 'cam_off')) + '</span><span class="c1">' + esc(t(lang, 'cam_nopic')) + '</span></div><div class="cnm"></div></div>'; }).join('') + '</div>';
         if (g.k === 'pet') return '<div class="pets">' + g.items.map((x) => '<div class="petc" data-pet="' + esc(x.pet) + '"' + hidA(x) + mark(x._i) + '></div>').join('') + '</div>';
         // satırlar: ince yatay satırlar, kutuya sığdığı kadar yan yana (en az 170 px)
-        if (g.k === 'vrow') return '<div class="vrows" style="grid-template-columns:repeat(' + (phone ? 1 : Math.max(1, Math.min(s.row_columns || 3, g.items.length))) + ',minmax(0,1fr))">' +
+        if (g.k === 'vrow') return '<div class="vrows' + (g.full ? ' vfull' : '') + '" style="grid-template-columns:repeat(' + (phone || g.full ? 1 : Math.max(1, Math.min(s.row_columns || 3, g.items.length))) + ',minmax(0,1fr))">' +
           g.items.map((x) => (x._act ? actEl(s, x, 'row') : entEl(x, 'row'))).join('') + '</div>';
         return g.items.map((x) => {
           if (x._k === 'scene') return sceneBtn(s, x, x._i);
           if (x._k === 'ebtn') return entEl(x, 'button');
           if (x._k === 'halo') {
             const hc = { type: 'custom:lemur-hd-sensor-card', entity: x.entity };
-            if (x.name) hc.name = x.name;
-            if (x.icon && !lpIsLecIcon(x.icon)) hc.icon = x.icon;
+            const ms = lpMapStyle(x, S) || {};                              // duruma göre görünüm (renk, hareket, ad, simge, çerçeve)
+            const cyS = lpCyIs(S[x.entity]) ? S[x.entity] : null;   // makine durumu: adı makinenin adı, alt satırı "Çalışıyor · 32 dk" (src/cycle.js)
+            if (!cyS && S[x.entity].state === 'unavailable' && visW.indexOf(x.entity) < 0) visW.push(x.entity);   // ulaşılamıyor: gelince imza yeniden hesaplanır (makine durumuysa kart yeniden kurulur)
+            const nm = typeof ms.name === 'string' && ms.name ? ms.name : x.name || (cyS && cyS.attributes.device_name), icn = typeof ms.icon === 'string' && ms.icon ? ms.icon : x.icon;
+            if (nm) hc.name = nm;
+            if (icn && !lpIsLecIcon(icn)) hc.icon = icn;
+            if (lpEnIsVal(x.entity)) { const ex = Array.isArray(x.extra) ? x.extra : lpEnHaloExtra(x.entity, S); if (ex.length) hc.extra = ex; if (!Array.isArray(x.extra)) lpEnHaloExtra(x.entity, null).forEach((q) => { if (visW.indexOf(q) < 0) visW.push(q); }); }   // enerji değeri: altında ilgili değerler, iklim kartı boyunda
             const hcol = lpMapColor(x, S) || x.color;                       // sabit renk ya da duruma göre renk
             if (hcol) hc.color = LP_HALO_RGB[hcol] || hcol;
-            return emb('lemur-hd-sensor-card', hc, x.entity, x._i, x);
+            const hfx = LP_HALO_FX.indexOf(ms.effect) >= 0 ? ms.effect : (LP_HALO_FX.indexOf(x.effect) >= 0 ? x.effect : '');
+            if (hfx) hc.effect = hfx;
+            const xi = ms.frame ? Object.assign({}, x, { _frame: hc.color || '#FF3737', _frameFx: hfx }) : x;
+            if (cyS) xi._cy = 1;
+            return emb('lemur-hd-sensor-card', hc, x.entity, x._i, xi);
           }
+          if (x._k === 'energy') { ens.push(x); return '<div class="enc en-' + esc(x.energy) + (lpEnIsLook(x) ? ' enlook' : '') + '" data-en="' + (ens.length - 1) + '"' + hidA(x) + mark(x._i) + '></div>'; }
           if (x._k === 'card') { cards.push(x); return '<div class="emb hc' + (LP_EMB_H[x.height] ? ' hfix" style="min-height:' + LP_EMB_H[x.height] + 'px' : '') + '" data-hc="' + (cards.length - 1) + '"' + hidA(x) + mark(x._i) + '></div>'; }
           if (x._k === 'sub') return '<div class="subt' + (x._catSub ? ' csub' : '') + '"' + hidA(x) + mark(x._i) + '>' + esc(x.subtitle) + '</div>';
-          const c = Object.assign({}, x); delete c._i; delete c._k; delete c._val; delete c._hid; delete c._act;
+          const c = Object.assign({}, x); delete c._i; delete c._k; delete c._val; delete c._hid; delete c._act; delete c._oth;
           if (x._k === 'climate' && lpClimStyle() === 'rows') { clrs.push(x); return '<div class="clr" data-clr="' + (clrs.length - 1) + '"' + hidA(x) + mark(x._i) + '></div>'; }
-          if (x._k === 'climate') return emb('lemur-hd-climate-card', Object.assign(c, { type: 'custom:lemur-hd-climate-card' }), x.entity, x._i);
+          if (x._k === 'climate') return emb('lemur-hd-climate-card', Object.assign(c, { type: 'custom:lemur-hd-climate-card' }), x.entity, x._i, x._oth ? { _oth: true } : undefined);
           if (x._k === 'vacuum' && lpClimStyle() === 'rows') { clrs.push(x); return '<div class="clr vac" data-clr="' + (clrs.length - 1) + '"' + hidA(x) + mark(x._i) + '></div>'; }
-          if (x._k === 'vacuum') return emb('lemur-hd-vacuum-card', Object.assign(c, { type: 'custom:lemur-hd-vacuum-card' }), x.entity, x._i);
-          rows.push(x.entity); return '<div class="row" data-row="' + esc(x.entity) + '"' + hidA(x) + mark(x._i) + '></div>';
+          if (x._k === 'vacuum') return emb('lemur-hd-vacuum-card', Object.assign(c, { type: 'custom:lemur-hd-vacuum-card' }), x.entity, x._i, x._oth ? { _oth: true } : undefined);
+          rows.push(x.entity); rowIt.push(x); return '<div class="row" data-row="' + esc(x.entity) + '" data-ri="' + (rowIt.length - 1) + '"' + hidA(x) + mark(x._i) + '></div>';
         }).join('');
       }).join('');
       // başlık biçimi: karo ya da düğmeyle başlayan bölüm büyük başlık, kartla başlayan küçük başlık
@@ -776,24 +1168,44 @@ class IsmetHomeCard extends HTMLElement {
     // Düzenleme modunda boş bölüm de bir kutu olarak görünür (içine sürüklenebilsin diye).
     const widths = lpWeights(tab), splits = lpSplits(tab, widths.length);
     const cols = widths.map((w, i) => { const a = []; for (let j = 0; j < splits[i]; j++) a.push([]); return a; });
+    const gbx = [];   // serbest ızgarada her bölümün kutusu
     (tab.sections || []).forEach((s) => {
       const ci = Math.max(0, Math.min(cols.length - 1, s.col || 0)), sj = Math.max(0, Math.min(splits[ci] - 1, s.sub || 0));
       curSec = s.id;
       let b = bodyOf(s);
+      (s._folds || []).forEach((F) => {   // katlanır grup: başlık çubuğu (ışık çubuğu boyunda) ve altında öğeleri; açık/kapalı localStorage'da
+        const fb = bodyOf(F); if (!fb) return;
+        const FE = (F.entities || []).filter((x) => { const e = lpEnt(x); if (e && !S[e.entity]) return false; return !(x && typeof x === 'object' && x.visible && !lpVisible(x.visible, S)); });   // HA'da olmayan ya da koşulu yüzünden gizli öğe sayılmaz
+        const ids = FE.map((x) => (typeof x === 'string' ? x : x && x.entity)).filter(Boolean), op = lpFoldOpen(F._fk);
+        const fh = '<div class="fh' + (op ? ' open' : '') + '" data-fold="' + esc(F._fk) + '">' + lpIcon(F._foldIcon || 'mdi:chevron-down-box-outline') + '<b>' + esc(F._foldName || t(lang, 'fold_more')) + '</b>' +
+          '<span class="fc" data-fn="' + FE.length + '" data-fcnt="' + esc(ids.join(',')) + '">' + esc(t(lang, 'fold_n', { n: FE.length })) + '</span><span class="fch"><ha-icon icon="mdi:chevron-down"></ha-icon></span></div>' +
+          '<div class="fbd"' + (op ? '' : ' hidden') + '>' + fb.html + '</div>';
+        // senaryo kutusu (spread) yayılı kalır; karo kutusu karışık olur (v0.29.6: senaryolarda grup açılınca kalan düğmeler daralıyordu)
+        b = b ? Object.assign({}, b, { html: b.html + fh, mix: b.spread ? b.mix : true, fit: b.fit || fb.fit }) : Object.assign({}, fb, { html: fh, mix: fb.spread ? fb.mix : true });
+      });
       if (!b && edit) b = { kind: 'md', html: '<div class="eph" data-sec="' + esc(s.id) + '">' + esc(t(lang, 'edit_empty')) + '</div>' };
       if (!b) return;
-      cols[ci][sj].push({ title: s.title || '', kind: b.kind, season: !!b.season, spread: b.spread, mix: b.mix, fit: !!b.fit, html: b.html, secs: [s.id], grow: parseFloat(s.grow) > 0 ? parseFloat(s.grow) : 1, gap: typeof s.gap === 'number' ? s.gap : null,
+      cols[ci][sj].push({ title: s.title || '', kind: b.kind, season: !!b.season, spread: b.spread, mix: b.mix, fit: !!b.fit, html: b.html, secs: [s.id].concat(edit && s._srcs ? s._srcs : []), oth: !!s._oth, grow: parseFloat(s.grow) > 0 ? parseFloat(s.grow) : 1, gap: typeof s.gap === 'number' ? s.gap : null,
         fill: !!s.fill, align: !s.fill && (s.align === 'center' || s.align === 'spread') ? s.align : '' });   // doldururken hizalama yok (aralık kaybolmasın)
+      gbx.push({ s: s, b: cols[ci][sj][cols[ci][sj].length - 1] });
     });
     const used = [];
     cols.forEach((c, i) => { if (edit || c.some((x) => x.length)) used.push(i); });   // düzenlemede boş kolon da görünür
 
     // İsmet Light Effect Card kuruluysa üst şeridin sonunda "Efektler": efekt ekranını bu sekmenin odasıyla açar (ayarlardan kapatılabilir)
     const navFx = lpLecNav(h) ? '<div class="navb fxb" data-navfx><div class="ni">' + lpIcon('mdi:creation') + '</div><div class="nn">' + esc(t(lang, 'effects')) + '</div></div>' : '';
-    const navBtns = tabs.map((x) => '<div class="navb' + (x.id === tab.id ? ' sel' : '') + '" data-nav="' + esc(x.id) + '"><div class="ni">' + lpIcon(x.icon || 'mdi:home-outline') + '</div><div class="nn">' + esc(x.name) + '</div></div>').join('');
-    const clock0 = '<div class="clock">' + this._time() + '</div>';
+    const navBtns = tabs.map((x) => '<div class="navb' + (x.id === tab.id ? ' sel' : '') + '" data-nav="' + esc(x.id) + '"><div class="ni">' + lpIcon(x.icon || 'mdi:home-outline') + '</div><div class="nn">' + esc(x.name) + '</div>' + lpTabSensors(x) + '</div>').join('');
+    const hc = this._header = lpHeaderCfg(), headerHtml = this._headerLast = this._headerHtml();
+    const hiClass = hc.date || hc.weather ? ' hasinfo' : '';
+    const clock0 = '<div class="clock' + (hc.date || hc.weather ? ' hinfo' : '') + '"' + (!headerHtml ? ' hidden' : '') + '>' + headerHtml + '</div>';
     const bbc = lpBrightCfg();
     this._bbTab = tab;
+    // telefon düzeninde (telefon, dikey tablet) saatte parlaklık: üstteki sayfa adı + saat satırı kaydırılır (v0.28.11)
+    const bbPh = bbc.on && bbc.phone && phone && !edit;
+    // telefonda İklim sayfası: bölüm başlığı yok, yaz / kış geçişi sayfa adının kendisi; simge yalnız dokununca kısa süre görünür (v0.32)
+    const phd = (name, ssn) => { const b = '<b' + (ssn ? ' class="pssn' + (this._ssnT && Date.now() - this._ssnT < 1500 ? ' show' : '') + '" data-season="1"' : '') + '>' + esc(name) + (ssn ? lpIcon(season === 'winter' ? 'mdi:snowflake' : 'mdi:white-balance-sunny', 'season') : '') + '</b>'; return bbPh
+      ? '<div class="phd bbar' + hiClass + (bbc.always ? ' bbal' : '') + '" data-bbar><div class="bbf"></div>' + b + '<span class="bbv"></span>' + clock0 + '</div>'
+      : '<div class="phd' + hiClass + '">' + b + clock0 + '</div>'; };
     const clock = bbc.on && !phone ? '<div class="bbar' + (bbc.box ? ' bbbox' : '') + (bbc.always ? ' bbal' : '') + '" data-bbar><div class="bbf"></div>' +
       (bbc.icon ? lpIcon('lhd:bulb-bright', 'bbi') : '') + clock0 + '<span class="bbv"></span></div>' : clock0;
     const nc = lpNavCfg(), nst = (nc.w ? '--lp-nav-w:' + nc.w + 'px;' : '') + (nc.h ? '--lp-nav-h:' + nc.h + 'px;' : '');
@@ -801,11 +1213,15 @@ class IsmetHomeCard extends HTMLElement {
     // Efektler (içeride değilse) ve saat kalan kolonların üstünde. Telefonda ve kolon sayısı yetmezse normal şerit.
     // Kolonu az olan sekmede (ör. tek sütunluk Kameralar sekmesi) şerit kaymasın: hizalama yeterli kolonu olan ilk sekmenin
     // kolonlarına göre yapılır; şerit o kolon oranlarıyla ayrı bir ızgarada çizilir (aynı aralıkla, böylece düğmeler aynı yerde kalır).
-    let navCols = !phone && nc.cols > 0 && nc.cols < used.length ? nc.cols : 0, navRef = null;
-    if (!phone && nc.cols > 0 && !navCols) {
+    // Kolonları farklı olan sekmede de (ör. 30/40/30 Enerji, tek sütunluk Kameralar) şerit kaymasın: hizalama her sekmede aynı
+    // referans sekmeye göre yapılır (yeterli kolonu olan ilk sekme). Referans sekmenin kendisi normal ızgarada çizilir.
+    let navCols = 0, navRef = null;
+    if (!phone && nc.cols > 0) {
       const refUsed = (T) => { const w = lpWeights(T), u = []; w.forEach((x, i) => { if ((T.sections || []).some((s) => Math.min(Math.max(0, +s.col || 0), w.length - 1) === i && (s.entities || []).length)) u.push(w[i]); }); return u; };
-      for (let k = 0; k < tabs.length && !navRef; k++) { if (tabs[k].id === tab.id) continue; const u = refUsed(tabs[k]); if (u.length > nc.cols) navRef = u; }
-      if (navRef) navCols = nc.cols;
+      let ref = null;
+      for (let k = 0; k < tabs.length && !ref; k++) { const u = refUsed(tabs[k]); if (u.length > nc.cols) { ref = tabs[k]; navRef = u; } }
+      const same = ref && (ref.id === tab.id || JSON.stringify(navRef) === JSON.stringify(used.map((i) => widths[i])));
+      if (same || !ref) { navRef = null; navCols = nc.cols < used.length ? nc.cols : 0; } else navCols = nc.cols;
     }
     const navPos = (a, b) => (navRef ? 'grid-column:' + a + ' / ' + b + ';grid-row:1;' : 'grid-area:1 / ' + a + ' / 2 / ' + b + ';');
     const nav0 = navCols
@@ -816,38 +1232,54 @@ class IsmetHomeCard extends HTMLElement {
     // telefon: odalar ya da kategoriler altta (uygulama gibi); üstte yalnız sayfanın adı ve saat
     const pcf = lpPhoneCfg(), pbOn = phone && pcf.nav !== 'top';
     // önizlemede (düzenleme) kategori çubuğu görünür ama sayfa sekmenin kendisidir: üstte sekmenin adı
-    const cv = pbOn ? (this._cat || (edit && pcf.nav === 'cats' ? lpCatView(tabs, tab) : null)) : null, cvPage = cv && !edit;
+    const cv = pbOn ? (this._cat || (edit && pcf.nav === 'cats' ? lpCatView(tabs, tab) : null)) : null, cvPage = cv && (!edit || !!this._cat);   // önizleme de telefondaki sayfayı çizer (#24)
     let pHead = '', pBar = '';
     if (pbOn) {
       const fxI = lpLecNav(h) ? '<div class="pbi fxb" data-navfx>' + lpIcon('mdi:creation') + '<span>' + esc(t(lang, 'effects')) + '</span></div>' : '';
       if (cv) {
-        pBar = cv.cats.map((c) => { const P = c.indexOf('tab:') === 0 ? cv.pages.filter((T) => 'tab:' + T.id === c)[0] : null; return '<div class="pbi' + (c === cv.cat ? ' sel' : '') + '" data-cat="' + esc(c) + '">' + lpIcon(P ? P.icon || 'mdi:door' : LP_CAT_IC[c]) + '<span>' + esc(P ? P.name || '' : lpCatName(lang, c)) + '</span></div>'; }).join('') + fxI;
-        pHead = '<div class="phd"><b>' + esc(cvPage ? (cv.cat.indexOf('tab:') === 0 ? (cv.pages.filter((T) => 'tab:' + T.id === cv.cat)[0] || {}).name || '' : lpCatName(lang, cv.cat)) : tab.name || '') + '</b>' + clock0 + '</div>' +
-          (cvPage && cv.rooms.length ? '<div class="ppills">' + cv.rooms.map((T) => '<div class="pp' + (T.id === cv.room ? ' sel' : '') + '" data-room="' + esc(T.id) + '">' + esc(T.name) + '</div>').join('') + '</div>' : '');
+        const pgOf = (c) => (c.indexOf('tab:') === 0 ? cv.pages.filter((T) => 'tab:' + T.id === c)[0] || {} : null);
+        pBar = cv.cats.map((c) => { const P = pgOf(c); return '<div class="pbi' + (c === cv.cat ? ' sel' : '') + '" data-cat="' + esc(c) + '">' + lpIcon(P ? P.icon || 'mdi:door' : LP_CAT_IC[lpCatName(cv, c)]) + '<span>' + esc(P ? P.name || '' : lpCatLbl(lang, cv, c)) + '</span></div>'; }).join('') + fxI;
+        if (cvPage) { const rt = cv.rooms.filter((T) => T.id === cv.room)[0]; this._bbTab = cv.cat === 'lights' || cv.cat === 'all' ? (rt || null) : tab; }   // Işıklar: seçili oda (Hepsi: sayfadaki ışıklar)
+        pHead = phd(cvPage ? (pgOf(cv.cat) ? pgOf(cv.cat).name || '' : lpCatLbl(lang, cv, cv.cat)) : tab.name || '', cvPage && cv.cat === 'climate' && cols.some((c) => c.some((u) => u.some((b) => b.season)))) + (edit && tab._pvw ? lpPvNote(tab._pvw, cv, lang) : '') +
+          (cvPage && cv.cat === 'all' && cv.rooms.length > 1 ? '<div class="ppills">' + cv.rooms.map((T) => '<div class="pp' + (T.id === cv.room ? ' sel' : '') + '" data-room="' + esc(T.id) + '">' + esc(T.name) + '</div>').join('') + '</div>' : '') +
+          (cvPage && cv.cat === 'lights' && cv.rooms.length > 1 ? '<div class="ppills">' + ['all'].concat(cv.rooms.map((T) => T.id)).map((id) => { const T = cv.rooms.filter((x) => x.id === id)[0]; return '<div class="pp' + (id === cv.room ? ' sel' : '') + '" data-room="' + esc(id) + '">' + esc(T ? T.name : t(lang, 'c_all')) + '</div>'; }).join('') + '</div>' : '');
       } else {
         pBar = tabs.map((x) => '<div class="pbi' + (x.id === tab.id ? ' sel' : '') + '" data-nav="' + esc(x.id) + '">' + lpIcon(x.icon || 'mdi:home-outline') + '<span>' + esc(x.name) + '</span></div>').join('') + fxI;
-        pHead = '<div class="phd"><b>' + esc(tab.name || '') + '</b>' + clock0 + '</div>';
+        pHead = phd(tab.name || '');
       }
       pBar = '<div class="pbar">' + pBar + '</div>';
     }
     const seasonIcon = lpIcon(season === 'winter' ? 'mdi:snowflake' : 'mdi:white-balance-sunny', 'season');
     // aynı sütunda birden çok kutu varsa yükseklikler "grow" oranında paylaşılır (düzenlemede aradaki çizgi sürüklenerek değişir)
     // fill: öğeler kutunun yüksekliğini doldurur; align: içeriğe göre olan kutuda öğeler ortada ya da eşit aralıkla
-    const boxHtml = (b, multi) => '<div class="box' + (b.spread ? ' spread' : '') + (b.mix ? ' mix' : '') + (b.fit ? ' fit' : '') + (b.fill ? ' fill' : '') + (b.align ? ' al-' + b.align : '') + (edit && b.secs.indexOf(selected) >= 0 ? ' selbox' : '') + '" data-secs="' + esc(b.secs.join(',')) + '"' +
+    const boxHtml = (b, multi) => '<div class="box' + (b.spread ? ' spread' : '') + (b.mix ? ' mix' : '') + (b.fit ? ' fit' : '') + (b.fill ? ' fill' : '') + (b.align ? ' al-' + b.align : '') + (edit && b.secs.indexOf(selected) >= 0 ? ' selbox' : '') + (b.oth ? ' oth' : '') + '" data-secs="' + esc(b.secs.join(',')) + '"' +
       (multi || b.gap !== null ? ' style="' + (multi ? 'flex:' + b.grow + ' 1 0px;min-height:auto;' : '') + (b.gap !== null ? '--lp-gap:' + b.gap + 'px;--lp-gapg:' + b.gap + 'px' : '') + '"' : '') + '>' +
       (edit ? '<div class="bgrip" title="' + esc(t(lang, 'drag_box')) + '"><ha-icon icon="mdi:drag"></ha-icon></div>' : '') +
       (b.title ? '<div class="title ' + b.kind + (b.season ? ' season" data-season="1">' + seasonIcon : '">') + '<span>' + esc(b.title) + '</span></div>' : '') +
       b.html + '</div>';   // spread: başlık da dahil hepsi kutuya eşit aralıkla dağılır (tablet panosundaki justify-content: space-between)
     const subHtml = (i, j, boxes) => '<div class="sub" data-col="' + i + '" data-sub="' + j + '">' +
       (boxes.length ? boxes.map((b) => boxHtml(b, boxes.length > 1)).join('')
-        : '<div class="box colempty"><span>' + esc(t(lang, 'col_empty')) + '</span><button class="addsec" data-addsec="' + i + ':' + j + '">+ ' + esc(t(lang, 'add_section')) + '</button></div>') + '</div>';
+        : '<div class="box colempty"><span>' + esc(t(lang, 'col_empty')) + '</span><button class="addsec" data-addsec="' + i + ':' + j + '">+ ' + esc(t(lang, 'add_section')) + '</button>' +
+          (j === 0 && widths.length > 1 && cols[i].every((x) => !x.length) ? '<button class="addsec coldel" data-coldel="' + i + '">− ' + esc(t(lang, 'col_del')) + '</button>' : '') + '</div>') + '</div>';
     let grid, body;
     if (phone) {
       // telefon: kolonlar soldan sağa, sütunlar sırayla alt alta; boş sütun yer kaplamaz
       grid = '';
       const bx = [];
-      cols.forEach((c) => c.forEach((boxes) => boxes.forEach((b) => bx.push(b))));
+      const gy = (x) => { const g = x.s.g || {}; return g.y === undefined ? 999 : +g.y || 0; };   // yeri olmayan bölüm tablette olduğu gibi en altta
+      if (tab.layout === 'grid' && !tab._ph) gbx.slice().sort((a, b) => gy(a) - gy(b) || ((a.s.g || {}).x || 0) - ((b.s.g || {}).x || 0)).forEach((x) => bx.push(x.b));   // ızgarada okuma sırası
+      else cols.forEach((c) => c.forEach((boxes) => boxes.forEach((b) => bx.push(b))));
       body = '<div class="pcol">' + (bx.length ? bx.map((b) => boxHtml(b, false)).join('') : '<div class="box empty">' + esc(t(lang, 'empty')) + '</div>') + '</div>';
+    } else if (tab.layout === 'grid' && gbx.length) {
+      // serbest ızgara: geniş ekranda 12, dikeyde 6 sütun; ekrana sığdır ya da sabit satırla kaydır
+      const C = lpGridC(this, tab), P = lpGridPos(tab, C, gbx.map((x) => x.s.id));
+      let rows = 0; gbx.forEach((x) => { const p = P[x.s.id]; if (p) rows = Math.max(rows, p.y + p.h); });
+      const fit = tab.gfit !== false, R0 = fit ? Math.max(+tab.grows || 12, rows) : rows + (edit ? 2 : 0);
+      if (fit && !edit) lpGFill(Object.keys(P).map((k) => P[k]), C, R0);   // panoda boş hücre kalmaz (düzenlemede gerçek yerler görünür)
+      this._gC = C; this._gR = R0; this._gTab = tab;
+      grid = 'grid-template-columns:1fr;grid-template-areas:\'h\' \'c0\'';
+      body = '<div class="gl' + (fit ? ' gfit' : ' gscr') + '" data-gl style="grid-area:c0;grid-template-columns:repeat(' + C + ',minmax(0,1fr));grid-template-rows:repeat(' + R0 + ',' + (fit ? 'minmax(0,1fr)' : (+tab.growh || 70) + 'px') + ')">' +
+        gbx.map((x) => { const p = P[x.s.id]; return '<div class="gcell" data-gsec="' + esc(x.s.id) + '" style="grid-column:' + (p.x + 1) + ' / span ' + p.w + ';grid-row:' + (p.y + 1) + ' / span ' + p.h + '">' + boxHtml(x.b, false) + (edit ? '<i class="grz" title="' + esc(t(lang, 'drag_size')) + '"></i>' : '') + '</div>'; }).join('') + '</div>';
     } else if (used.length) {
       // kolon genişlikleri oran (fr): kolon sayısı ne olursa olsun ekrana sığar, aralıklar taşırmaz
       grid = 'grid-template-columns:' + used.map((i) => 'minmax(0,' + widths[i] + 'fr)').join(' ') + ';grid-template-areas:\'' + used.map(() => 'h').join(' ') + '\' \'' + used.map((i) => 'c' + i).join(' ') + '\'';
@@ -862,7 +1294,9 @@ class IsmetHomeCard extends HTMLElement {
       body = '<div class="col" style="grid-area:c0"><div class="subs"><div class="sub"><div class="box empty">' + esc(t(lang, 'empty')) + '</div></div></div></div>';
     }
     const R = this.shadowRoot;
-    R.innerHTML = '<style>' + CSS + LP_FX_CSS + '</style><div class="wrap ic-' + lpIconMode() + (lpIconTintLight() ? ' ic-lightc' : '') + (edit ? ' edit' : '') + (phone ? ' phone' : '') + (pbOn ? ' pb' : '') + '" style="' + grid + ';--lp-ic-on:' + lpIconTint() + '">' + (pbOn ? pHead : nav) + body + pBar + '</div>';
+    R.innerHTML = '<style>' + CSS + LP_FX_CSS + '</style><div class="wrap ic-' + lpIconMode() + (lpIconTintLight() ? ' ic-lightc' : '') + (edit ? ' edit' : '') + (phone ? ' phone' + (lpPhoneCfg().flat ? ' flat' : '') : '') + (pbOn ? ' pb' : '') + (lpBgLight(phone ? lpPhoneMerge(lpSettings()) : lpSettings(), phone && ((lpSettings().phone || {}).style || {}).bg ? null : tab) ? ' bglight' : '') + '" style="' + grid + ';--lp-ic-on:' + lpIconTint() + '">' + (pbOn ? pHead : nav) + body + pBar + '</div>';
+    // açık enerji penceresi yeniden çizimde silinmesin (v0.35.1: telefon döndürülünce kayboluyor, açık sayılmaya devam ediyordu)
+    if (this._enP && this._enP.el) { if (this._enP.el.classList.contains('ph') === phone) { R.appendChild(this._enP.el); setTimeout(() => { if (this._enP) lpPauseUnder(true); }, 0); } else this._enClose(); }
 
     // gömülü kartlar
     this._embeds = [];
@@ -870,11 +1304,13 @@ class IsmetHomeCard extends HTMLElement {
       const spec = embeds[+ph.getAttribute('data-emb')];
       const el = document.createElement(spec.tag);
       try { el.setConfig(spec.cfg); } catch (e) { ph.textContent = String((e && e.message) || e); return; }
-      el.hass = h;
+      if (spec.it && spec.it._cy) el._lpCy = spec.cfg.entity;   // makine durumu: değeri yazıyla
+      el.hass = el._lpCy ? lpCyHass(h, el._lpCy, lang) : h;
       ph.appendChild(el);
       this._embeds.push(el);
       if (spec.it) ph._item = spec.it;
       if (spec.it && spec.tag === 'lemur-hd-sensor-card' && el.shadowRoot) { const st = document.createElement('style'); st.textContent = lpHaloStyle(spec.it); el.shadowRoot.appendChild(st); }
+      // hâle öğesinin dokun / basılı tut ayarını aşağıdaki şeffaf katman (tapov) çalıştırır; burada ikinci bir dinleyici eklenmez (v0.35.1: çift çalışıyordu)
     });
     // gömülü HA kartları (HA'nın kart yardımcısıyla; yüklenemezse kısa uyarı)
     R.querySelectorAll('[data-hc]').forEach((ph) => {
@@ -885,13 +1321,23 @@ class IsmetHomeCard extends HTMLElement {
     this._txEls = Array.prototype.slice.call(R.querySelectorAll('[data-tx]'));
     this._ssEls = []; R.querySelectorAll('[data-ss]').forEach((el) => { el._item = ssItems[+el.getAttribute('data-ss')]; this._ssEls.push(el); });
     this._pets = []; R.querySelectorAll('[data-pet]').forEach((el) => this._pets.push(el));
+    // enerji kartları: veri src/energy.js'ten (HA enerji ayarları ve kayıtları); anlık değer değişince yeniden çizilir
+    const enDn = () => { this._enDownT = Date.now(); };   // basış ile bırakış arasına yeniden çizim girmesin (v0.33)
+    this._ens = []; R.querySelectorAll('[data-en]').forEach((el) => { el._item = ens[+el.getAttribute('data-en')]; this._ens.push(el); el.addEventListener('touchstart', enDn, { passive: true }); el.addEventListener('mousedown', enDn); });
+    this._enAt = 0; this._enLast = {};
+
     // kameralar: görüntü birkaç saniyede bir yenilenir (öğe ayarı refresh, yoksa bölüm ayarı cam_refresh, sn; varsayılan 10). Sekme görünmüyorsa yenilenmez.
     this._cams = []; R.querySelectorAll('[data-cam]').forEach((el) => { el._item = cams[+el.getAttribute('data-cmi')]; el._at = 0; this._cams.push(el); });
     clearInterval(this._camT); this._camT = this._cams.length ? setInterval(() => this._camTick(), 1000) : null;
     this._ents = []; R.querySelectorAll('[data-ent]').forEach((el) => { el._item = ents[+el.getAttribute('data-ei')]; this._ents.push(el); });
     this._vals = []; R.querySelectorAll('[data-val]').forEach((el) => { el._item = vals[+el.getAttribute('data-vi')]; el._bar = el.classList.contains('bar'); el._wide = el.hasAttribute('data-wide'); this._vals.push(el); });
+    this._postSoon();
     this._tiles = []; R.querySelectorAll('[data-light]').forEach((el) => { el._item = tileItems[+el.getAttribute('data-ti')]; el._bar = el.classList.contains('bar'); el._wide = el.hasAttribute('data-wide'); this._tiles.push(el); });
-    this._rows = []; R.querySelectorAll('[data-row]').forEach((el) => this._rows.push(el));
+    // ışık / priz karosunda watt rozeti (Enerji sayfası → Görünüm): karonun güç sensörü izlenir
+    this._badges = [];
+    if (lpEnBadge()) this._tiles.forEach((el) => { const p = lpEnTileP(h, el.getAttribute('data-light')); if (p) { el._pw = p; this._badges.push(el); } });
+    this._enNoP = lpEnBadge() ? this._tiles.filter((el) => !el._pw).map((el) => el.getAttribute('data-light')) : [];
+    this._rows = []; R.querySelectorAll('[data-row]').forEach((el) => { el._item = el.hasAttribute('data-ri') ? rowIt[+el.getAttribute('data-ri')] : null; this._rows.push(el); });
     this._clrs = []; R.querySelectorAll('[data-clr]').forEach((el) => { el._item = clrs[+el.getAttribute('data-clr')]; this._clrs.push(el); if (!edit) this._clrBind(el); });
     const clrW = []; clrs.forEach((x) => [x.entity, x.temperature_sensor, x.humidity_sensor].concat(x.entities || []).forEach((e) => { if (typeof e === 'string' && clrW.indexOf(e) < 0) clrW.push(e); }));
     // LEC: karoların odaları da sorulur; efekt düğmesi olan odaların ışıkları izlenir (değişince oynayan efekt yeniden sorulur)
@@ -900,9 +1346,15 @@ class IsmetHomeCard extends HTMLElement {
     const lecLights = [];
     this._lecRooms.forEach((r) => LEC.lightsOf(r).forEach((id) => { if (tiles.indexOf(id) < 0 && lecLights.indexOf(id) < 0) lecLights.push(id); }));
     this._watched = tiles.concat(rows, clrW, lecLights, cams.map((x) => x.entity), vals.concat(ents, ssItems).map((x) => x.entity).filter((x) => x && tiles.indexOf(x) < 0), visW);
+    this._navSensors = Array.prototype.slice.call(R.querySelectorAll('[data-nav-sensor]'));
+    this._navSensors.forEach((el) => { const id = el.getAttribute('data-nav-sensor'); if (this._watched.indexOf(id) < 0) this._watched.push(id); });
+    if (hc.weather && hc.entity && this._watched.indexOf(hc.entity) < 0) this._watched.push(hc.entity);
+    this._badges.forEach((el) => [].concat(el._pw).forEach((x) => { if (this._watched.indexOf(x) < 0) this._watched.push(x); }));
     if (!edit && LEC.installed(h)) this._lecRooms.forEach((r) => LEC.query(h, r));
     this._last = {};
     this._lang = lang;
+    if (this._ens.length) { this._enPaint(true); if (!edit) this._ens.forEach((el) => this._enBind(el)); }
+    this._enDot();
 
     // düzenleme modu (yönetim panelindeki önizleme): cihazlara dokunulmaz; tıklama seçer, sürükleme taşır, çizgiler boyutlandırır
     if (edit) { this._editBind(R, tab, widths, used); return; }
@@ -913,14 +1365,17 @@ class IsmetHomeCard extends HTMLElement {
     R.querySelectorAll('[data-nav]').forEach((b) => lpPress(b, () => {
       const id = b.getAttribute('data-nav');
       if (id === tab.id) return;
-      if (this._config.demo) { this._config = Object.assign({}, this._config, { tab: id }); this._sig = null; this._render(); return; }
-      const base = location.pathname.split('/').slice(0, 2).join('/');
-      // pano açıkken eklenen sekmenin HA'da henüz görünümü yok: sayfa baştan yüklenir, pano yeniden üretilir
-      if (window.__LHD_VIEWS && window.__LHD_VIEWS.indexOf(id) < 0) { location.assign(base + '/' + id); return; }
-      history.pushState(null, '', base + '/' + id);
-      lpFire(window, 'location-changed', { replace: false });
+      lpSelNow(R, b);   // seçili işareti hemen; yeni sayfa çizilene kadar boş bakılmaz (v0.33)
+      lpNextFrame(() => {
+        if (this._config.demo) { this._config = Object.assign({}, this._config, { tab: id }); this._sig = null; this._render(); return; }
+        const base = location.pathname.split('/').slice(0, 2).join('/');
+        // pano açıkken eklenen sekmenin HA'da henüz görünümü yok: sayfa baştan yüklenir, pano yeniden üretilir
+        if (window.__LHD_VIEWS && window.__LHD_VIEWS.indexOf(id) < 0) { location.assign(base + '/' + id); return; }
+        history.pushState(null, '', base + '/' + id);
+        lpFire(window, 'location-changed', { replace: false });
+      });
     }));
-    const more = (id) => { if (!this._config.demo) lpFire(this, 'hass-more-info', { entityId: id }); };
+    const more = (id) => { if (this._config.demo || this._own(id, true)) return; lpFire(this, 'hass-more-info', { entityId: id }); };
     // çift dokunma: cihazı yöneten otomasyonlar (yalnız otomasyonu olan cihazlarda açık; bkz. src/autocard.js)
     const dblDom = /^(light|switch|input_boolean|fan)\./;
     const dblOf = (id, it, tapFn) => {
@@ -934,6 +1389,7 @@ class IsmetHomeCard extends HTMLElement {
       // basılı tut: varsayılan bizim ışık penceremiz; ayarda seçildiyse HA'nın penceresi ya da LEC'in efekt ekranı (lambanın odasıyla)
       const hold = () => {
         const mode = lpHoldMode(), h = this._hass, d = id.split('.')[0];
+        if (mode !== 'ha' && d === 'cover') { this._covOpen(h, id, b._item); return; }   // perde: bizim perde penceremiz
         if (mode === 'lec' && !this._config.demo && LEC.installed(h) && LEC.open(h, LEC.roomOf(id) || tab.area)) return;
         if (mode !== 'ha' && (d === 'light' || d === 'switch' || d === 'input_boolean')) { this._popOpen(h, id, b._item, LEC.roomOf(id) || tab.area); return; }
         more(id);
@@ -941,11 +1397,11 @@ class IsmetHomeCard extends HTMLElement {
       const it = b._item || {};
       const tap0 = () => this._act(it.tap, id, 'toggle');
       const tap = dblOf(id, it, () => this._confirm(it, tap0));
-      const hold2 = it.hold ? () => this._act(it.hold, id) : hold;   // öğede tap/hold verildiyse o
+      const hold2 = it.hold ? () => this._act(it.hold, id, undefined, true) : hold;   // öğede tap/hold verildiyse o
       if (!b._bar) { lpPress(b, tap, hold2); return; }
       lpSlide(b, {
         tap: tap, hold: hold2,
-        can: () => lpBarCan(this._hass.states[id]),
+        can: () => { const st = this._hass.states[id]; return lpBarCan(st) && st.state !== 'unavailable'; },   // ulaşılamayan cihaza komut gitmez (dokunuştaki gibi)
         start: () => { const st = this._hass.states[id]; return b._settle && Date.now() < b._settle.until ? b._settle.v : (st ? lpBarVal(st) : 0); },
         move: (v) => { b._drag = true; b._dv = v; this._paintBar(b, this._hass.states[id], v); },
         end: () => {
@@ -962,8 +1418,8 @@ class IsmetHomeCard extends HTMLElement {
     // düğme / satır görünümündeki varlık: değer öğesinde cihaz penceresi, diğerlerinde aç/kapat (öğenin tap/hold'u önce gelir)
     this._ents.forEach((b) => {
       const id = b.getAttribute('data-ent'), it = b._item || {}, d = id.split('.')[0];
-      const holdDef = () => { const hm = lpHoldMode(); if (!it._val && hm !== 'ha' && (d === 'light' || d === 'switch' || d === 'input_boolean')) this._popOpen(this._hass, id, it, LEC.roomOf(id) || tab.area); else more(id); };
-      lpPress(b, dblOf(id, it, () => this._confirm(it, () => this._act(it.tap, id, it._val ? 'more-info' : 'toggle'))), it.hold ? () => this._act(it.hold, id) : holdDef);
+      const holdDef = () => { const hm = lpHoldMode(); if (!it._val && hm !== 'ha' && d === 'cover') { this._covOpen(this._hass, id, it); return; } if (!it._val && hm !== 'ha' && (d === 'light' || d === 'switch' || d === 'input_boolean')) this._popOpen(this._hass, id, it, LEC.roomOf(id) || tab.area); else more(id); };
+      lpPress(b, dblOf(id, it, () => this._confirm(it, () => this._act(it.tap, id, it._val ? 'more-info' : 'toggle'))), it.hold ? () => this._act(it.hold, id, undefined, true) : holdDef);
     });
     // besleme kartı: dokun "Besledim" (10 sn içinde yeniden dokununca geri alınır), basılı tut son beslemeler
     this._pets.forEach((b) => lpPress(b, () => {
@@ -975,15 +1431,18 @@ class IsmetHomeCard extends HTMLElement {
     }, () => lpPetHistory(this._hass, this._lang, b.getAttribute('data-pet'))));
     // gömülü kart (kart öğesi ya da Halo görünümü): öğede tap/hold verildiyse kartın üstüne şeffaf katman, kartın kendi tıklaması yerine o çalışır
     R.querySelectorAll('[data-hc],[data-emb]').forEach((ph) => {
-      const it = ph._item; if (!it || (!it.tap && !it.hold)) return;
+      // makine durumu ve enerji değeri (Halo görünümü): kartın kendi tıklaması HA'nın penceresini açar; katman dokunuşu panonun penceresine götürür (_own)
+      const it = ph._item, own = !!it && !it.card && !!it.entity && (lpCyIs(h.states[it.entity]) || lpEnIsVal(it.entity) || !!lpEnKatCat(it.entity));
+      if (!it || (!it.tap && !it.hold && !own)) return;
       const ov = document.createElement('div'); ov.className = 'tapov'; ph.appendChild(ov);
       const id = it.entity || (it.card && it.card.entity) || '';
-      lpPress(ov, () => this._act(it.tap, id, 'more-info'), () => this._act(it.hold, id, 'more-info'));
+      lpPress(ov, () => this._act(it.tap, id, 'more-info'), () => this._act(it.hold, id, 'more-info', true));
     });
     // değer karosu: dokun → öğenin tap'i (varsayılan cihaz penceresi), basılı tut → hold'u (varsayılan cihaz penceresi)
-    this._vals.forEach((b) => { const id = b.getAttribute('data-val'), it = b._item || {}; lpPress(b, () => this._confirm(it, () => this._act(it.tap, id, 'more-info')), () => this._act(it.hold, id, 'more-info')); });
-    const sceneItem = (b) => { const p = b.getAttribute('data-scene').split(':'), s = (tab.sections || []).filter((x) => x.id === p[0])[0]; const it = s && s.entities && s.entities[+p[1]]; return typeof it === 'string' ? { entity: it } : it; };
+    this._vals.forEach((b) => { const id = b.getAttribute('data-val'), it = b._item || {}; lpPress(b, () => this._confirm(it, () => this._act(it.tap, id, 'more-info')), () => this._act(it.hold, id, 'more-info', true)); });
+    const sceneItem = (b) => { const v = b.getAttribute('data-scene'), k = v.lastIndexOf(':'), p = [v.slice(0, k), v.slice(k + 1)]; let s = (tab.sections || []).filter((x) => x.id === p[0])[0]; (tab.sections || []).forEach((x) => (x._folds || []).forEach((F) => { if (F._fk === p[0]) s = F; })); const it = s && s.entities && s.entities[+p[1]]; return typeof it === 'string' ? { entity: it } : it; };
     R.querySelectorAll('[data-scene]').forEach((b) => lpPress(b, () => this._confirm(sceneItem(b), () => {
+      b.classList.remove('ran'); void b.offsetWidth; b.classList.add('ran'); setTimeout(() => b.classList.remove('ran'), 900);   // v0.32: çalıştığı görünsün
       const it = sceneItem(b);
       if (it && it.tap) { this._act(it.tap, it.entity); return; }   // öğede dokunma eylemi verildiyse o
       if (it && it.entity && !it.action) {   // düğme olarak eklenmiş betik, sahne, otomasyon, buton
@@ -1000,25 +1459,26 @@ class IsmetHomeCard extends HTMLElement {
       // servis: hedef varlık kimliği, liste ya da { area_id, entity_id... } olabilir; data ile birleşir (_act)
       this._act(it.action, it.entity);
     }), (() => { const it0 = sceneItem(b); return it0 && it0.hold ? () => this._act(it0.hold, it0.entity) : null; })()));
-    R.querySelectorAll('[data-season]').forEach((b) => lpPress(b, () => STORE.season(lpSeason() === 'winter' ? 'summer' : 'winter')));
+    R.querySelectorAll('[data-season]').forEach((b) => lpPress(b, () => { this._ssnT = Date.now(); STORE.season(lpSeason() === 'winter' ? 'summer' : 'winter'); }));
+    R.querySelectorAll('[data-fold]').forEach((b) => lpPress(b, () => { const o = !b.classList.contains('open'); b.classList.toggle('open', o); const bd = b.nextElementSibling; if (bd) bd.hidden = !o; lpFoldSet(b.getAttribute('data-fold'), o); }));
     R.querySelectorAll('[data-navfx]').forEach((b) => lpPress(b, () => { if (this._config.demo) return; LEC.open(this._hass, tab.area); }));
     // telefon kategorileri: alttaki kategori, üstteki oda; ışıklarda sağa sola kaydırınca sonraki / önceki oda
     const goCat = (c, room) => { LP_PH.cat = c; LP_PH.room = room; this._sig = null; this._render(); try { window.scrollTo(0, 0); } catch (e) {} };
-    R.querySelectorAll('[data-cat]').forEach((b) => lpPress(b, () => goCat(b.getAttribute('data-cat'), LP_PH.room)));
-    R.querySelectorAll('[data-room]').forEach((b) => lpPress(b, () => goCat(LP_PH.cat || 'lights', b.getAttribute('data-room'))));
-    const pp = R.querySelector('.ppills .pp.sel'); if (pp && pp.scrollIntoView) { try { pp.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) {} }
+    R.querySelectorAll('[data-cat]').forEach((b) => lpPress(b, () => { lpSelNow(R, b); lpNextFrame(() => goCat(b.getAttribute('data-cat'), LP_PH.room)); }));
+    R.querySelectorAll('[data-room]').forEach((b) => lpPress(b, () => { lpSelNow(R, b); lpNextFrame(() => goCat(LP_PH.cat || 'lights', b.getAttribute('data-room'))); }));
+    this._ppScroll = true;   // seçili oda hapı çizim bitince ortaya kaydırılır (_post; çizimin ortasında yerleşim hesaplatıyordu)
     const cvw = this._cat, wrapEl = R.querySelector('.wrap');
     if (cvw && cvw.rooms.length && wrapEl) {
       let sx = null, sy = 0;
       wrapEl.addEventListener('touchstart', (e) => {
-        const tg = e.target && e.target.closest ? e.target.closest('.bar, .ppills, .pbar, .emb') : null;   // parlaklık çubuğu, oda şeridi ve kartlar kendi kaydırmasını kullanır
-        sx = tg ? null : e.touches[0].clientX; sy = e.touches[0].clientY;
+        const tg = e.target && e.target.closest ? e.target.closest('.bar, .ppills, .pbar, .emb, [data-bbar]') : null;   // parlaklık çubuğu, saatte parlaklık, oda şeridi ve kartlar kendi kaydırmasını kullanır
+        sx = tg || e.touches[0].clientX <= LP_EDGE ? null : e.touches[0].clientX; sy = e.touches[0].clientY;   // sol kenar: yan menünün kaydırması (src/scale.js)
       }, { passive: true });
       wrapEl.addEventListener('touchend', (e) => {
         if (sx === null) return;
         const p = e.changedTouches[0], dx = p.clientX - sx, dy = p.clientY - sy; sx = null;
         if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
-        const ids = cvw.rooms.map((T) => T.id), i = ids.indexOf(cvw.room) + (dx < 0 ? 1 : -1);
+        const ids = cvw.cat === 'lights' ? (cvw.rooms.length > 1 ? ['all'].concat(cvw.rooms.map((T) => T.id)) : []) : cvw.rooms.map((T) => T.id), i = ids.indexOf(cvw.room) + (dx < 0 ? 1 : -1);
         if (i >= 0 && i < ids.length) goCat(cvw.cat, ids[i]);
       }, { passive: true });
     }
@@ -1039,6 +1499,9 @@ class IsmetHomeCard extends HTMLElement {
     const r2 = (x) => Math.round(x * 100) / 100;
     const arr = (x) => Array.prototype.slice.call(x);
     R.querySelectorAll('[data-nav]').forEach((b) => b.addEventListener('click', () => lpFire(this, 'lhd-tab', { tab: b.getAttribute('data-nav') })));
+    const pvGo = (c, room) => { this._pvc = { cat: c, room: room }; this._sig = null; this._render(); };
+    R.querySelectorAll('[data-cat]').forEach((b) => b.addEventListener('click', () => pvGo(b.getAttribute('data-cat'), (this._pvc || {}).room || null)));
+    R.querySelectorAll('[data-room]').forEach((b) => b.addEventListener('click', () => pvGo((this._cat && this._cat.cat) || 'lights', b.getAttribute('data-room'))));
 
     let D = null;   // süren sürükleme
     // boyutlandırma tutamakları: kolonların arasında dikey, aynı kolonda üst üste duran kutuların arasında yatay
@@ -1093,7 +1556,16 @@ class IsmetHomeCard extends HTMLElement {
       const ch = tg.closest('.colh'), rh = tg.closest('.rowh');
       const item = !ch && !rh ? tg.closest('[data-idx]') : null;
       const box = !ch && !rh && !item ? tg.closest('.box[data-secs]') : null;
+      const gcell = tab.layout === 'grid' && !tab._ph ? tg.closest('.gcell') : null;
+      if (gcell && !item && (tg.closest('.grz') || box)) {   // ızgarada kutu taşınır ya da köşesinden büyütülür
+        const gl = R.querySelector('[data-gl]'), C = this._gC || 12, Rn = this._gR || 12;
+        const pos = {}; arr(gl.querySelectorAll('.gcell')).forEach((c) => { const a = c.style.gridColumn.match(/(\d+)\s*\/\s*span\s*(\d+)/), b = c.style.gridRow.match(/(\d+)\s*\/\s*span\s*(\d+)/); if (a && b) pos[c.getAttribute('data-gsec')] = { id: c.getAttribute('data-gsec'), x: +a[1] - 1, w: +a[2], y: +b[1] - 1, h: +b[2] }; });
+        const id = gcell.getAttribute('data-gsec'), sec = secById(tab, id);
+        D = { kind: tg.closest('.grz') ? 'gsize' : 'gmove', el: gcell, id: id, sx: e.clientX, sy: e.clientY, on: false, z: zoom(), C: C, cw: gl.offsetWidth / C, ch: (tab.gfit !== false ? gl.offsetHeight / Rn : (+tab.growh || 70)), pos: pos, o: JSON.parse(JSON.stringify(pos[id])), min: lpGMin(sec || {}, C), gl: gl };
+        e.preventDefault(); return;
+      }
       if (!ch && !rh && !item && !box) return;
+      if (tab._cvs && (item ? item.hasAttribute('data-oth') : !!box && box.classList.contains('oth'))) return;   // başka sekmenin öğesi: yalnız dokunup seçilir
       D = { kind: ch ? 'col' : rh ? 'row' : item ? 'item' : 'box', el: ch || rh || item || box, sx: e.clientX, sy: e.clientY, on: false, z: zoom() };
       if (ch) {
         const k = +ch.getAttribute('data-k'), cols = arr(R.querySelectorAll('.col[data-col]'));
@@ -1113,7 +1585,7 @@ class IsmetHomeCard extends HTMLElement {
       if (!D.on) {
         if (Math.abs(e.clientX - D.sx) + Math.abs(e.clientY - D.sy) < 6) return;
         D.on = true;
-        if (D.kind === 'box' || D.kind === 'item') D.el.classList.add('dragging');
+        if (D.kind === 'box' || D.kind === 'item' || D.kind === 'gmove' || D.kind === 'gsize') D.el.classList.add('dragging');
         // kutu: küçük bir başlık kartı imleci izler; kutunun kendisi canlı olarak yeni yerine geçer, ötekiler kayar
         if (D.kind === 'box') {
           D.home = { p: D.el.parentNode, n: D.el.nextSibling };
@@ -1132,6 +1604,16 @@ class IsmetHomeCard extends HTMLElement {
           wrap.appendChild(g); D.gh = g;
         }
         if (D.kind !== 'item') arr(R.querySelectorAll('.colh,.rowh')).forEach((x) => { if (x !== D.el) x.style.display = 'none'; });   // kutu kayarken tutamaklar yerinde kalmasın
+      }
+      if (D.kind === 'gmove' || D.kind === 'gsize') {
+        const o = D.pos[D.id], L = Object.keys(D.pos).map((k) => D.pos[k]);
+        if (D.kind === 'gmove') { o.x = Math.round(D.o.x + dx / D.cw); o.y = Math.max(0, Math.round(D.o.y + dy / D.ch)); }
+        else { o.w = Math.max(D.min[0], Math.min(D.C - o.x, Math.round(D.o.w + dx / D.cw))); o.h = Math.max(D.min[1], Math.round(D.o.h + dy / D.ch)); }
+        lpGSettle(L, D.id, D.C);
+        arr(D.gl.querySelectorAll('.gcell')).forEach((c) => { const p = D.pos[c.getAttribute('data-gsec')]; if (!p) return; c.style.gridColumn = (p.x + 1) + ' / span ' + p.w; c.style.gridRow = (p.y + 1) + ' / span ' + p.h; });
+        if (tab.gfit === false) { let rr = 0; L.forEach((p) => { rr = Math.max(rr, p.y + p.h); }); D.gl.style.gridTemplateRows = 'repeat(' + (rr + 2) + ',' + (+tab.growh || 70) + 'px)'; }
+        else { let rr = 0; L.forEach((p) => { rr = Math.max(rr, p.y + p.h); }); if (rr > (this._gR || 12)) D.gl.style.gridTemplateRows = 'repeat(' + rr + ',minmax(0,1fr))'; }
+        return;
       }
       if (D.kind === 'col') {
         // kolon, içindeki sütun sayısı kadar daralabilir: her sütun en dar kanvasta (W, genelde 1280) en az 150 px.
@@ -1221,7 +1703,11 @@ class IsmetHomeCard extends HTMLElement {
       let phItems = null;
       if (d.kind === 'item' && tab._ph && d.live) {
         const sid = d.el.getAttribute('data-sec'), S0 = secById(tab, sid), bxe = d.el.closest('.box[data-secs]');
-        if (S0 && bxe) phItems = { sec: sid, keys: arr(bxe.querySelectorAll('[data-idx][data-sec="' + sid + '"]')).map((x) => lhdItemKey((S0.entities || [])[+x.getAttribute('data-idx')])) };
+        // occ: aynı anahtarlı öğeler (ikizler) arasındaki sırası; yönetim paneli hangi ikizin sürüklendiğini bununla bulur
+        const E0 = S0 ? S0.entities || [] : [], ix = bxe ? arr(bxe.querySelectorAll('[data-idx][data-sec="' + sid + '"]')).map((x) => +x.getAttribute('data-idx')) : [];
+        // İklim'in tek kutusu: sıra, seçili sekmenin kaynak bölümlerine ayrı ayrı yazılır
+        if (S0 && bxe && S0._mg) { const by = {}; ix.forEach((i) => { const m = S0._mg[i]; if (!m || m[0] !== tab._cvs.cur || (E0[i] && E0[i]._catSub)) return; (by[m[1]] = by[m[1]] || []).push(lhdItemKey(E0[i])); }); phItems = { multi: Object.keys(by).map((k) => ({ sec: k, keys: by[k] })) }; }
+        else if (S0 && bxe) phItems = { sec: sid, keys: ix.map((i) => lhdItemKey(E0[i])), occ: ix.map((i) => { let n = 0; for (let j = 0; j < i; j++) if (lhdItemKey(E0[j]) === lhdItemKey(E0[i])) n++; return n; }) };
       }
       // değişiklik olmazsa (ya da kaydedilmezse) öğe/kutu eski yerine döner; kaydedilirse pano zaten yeniden çizilir
       if (d.home && d.home.p) { try { d.home.p.insertBefore(d.el, d.home.n && d.home.n.parentNode === d.home.p ? d.home.n : null); } catch (e) {} }
@@ -1229,6 +1715,12 @@ class IsmetHomeCard extends HTMLElement {
       arr(R.querySelectorAll('.colh,.rowh')).forEach((x) => { x.style.display = ''; });
       this._dragged = true; setTimeout(() => { this._dragged = false; }, 0);
       if (d.kind === 'col') { const nt = clone(); nt.columns = d.W; return emit(nt); }
+      if (d.kind === 'gmove' || d.kind === 'gsize') {
+        const nt = clone(), key = d.C === 6 ? 'gm' : 'g';
+        (nt.sections || []).forEach((s) => { const p = d.pos[s.id]; if (p) s[key] = { x: p.x, y: p.y, w: p.w, h: p.h }; });
+        if (d.C === 6) nt.gm_own = true;
+        return emit(nt);
+      }
       if (d.kind === 'row') {
         if (d.na === undefined) return;
         const nt = clone();
@@ -1236,7 +1728,7 @@ class IsmetHomeCard extends HTMLElement {
         if (ha) ha.grow = d.na; if (hb) hb.grow = d.nb;
         return emit(nt);
       }
-      if (phItems) { lpFire(this, 'lhd-phitems', phItems); return; }
+      if (phItems) { (phItems.multi || [phItems]).forEach((p) => lpFire(this, 'lhd-phitems', p)); return; }
       if (tab._ph && d.kind === 'item') return;
       if (phOrd) { if (d.target && phOrd.join() !== (tab.sections || []).map((x) => x.id).join()) lpFire(this, 'lhd-phorder', { tab: tab.id, order: phOrd }); return; }
       if (d.kind === 'box' && d.target) {
@@ -1275,11 +1767,23 @@ class IsmetHomeCard extends HTMLElement {
     // tıklama: bölümü seç (sürüklemeden sonra gelen tıklama sayılmaz); boş sütundaki "+ Bölüm ekle" panelin menüsünü açar
     wrap.addEventListener('click', (e) => {
       if (this._dragged) return;
+      const cd = e.target.closest ? e.target.closest('[data-coldel]') : null;
+      if (cd) return lpFire(this, 'lhd-coldel', { col: +cd.getAttribute('data-coldel') });
       const ad = e.target.closest ? e.target.closest('[data-addsec]') : null;
       if (ad) { const p = ad.getAttribute('data-addsec').split(':'); return lpFire(this, 'lhd-addsec', { col: +p[0], sub: +p[1], x: e.clientX, y: e.clientY }); }
       const bx = e.target.closest ? e.target.closest('.box[data-secs]') : null; if (!bx) return;
       const hit = e.target.closest('[data-sec]');
-      lpFire(this, 'lhd-select', { section: hit ? hit.getAttribute('data-sec') : bx.getAttribute('data-secs').split(',')[0] });
+      let sid = hit ? hit.getAttribute('data-sec') : bx.getAttribute('data-secs').split(',')[0];
+      if (tab._cvs) {   // önizlemede kategori sayfası: bölüm hangi sekmenin (İklim'in tek kutusunda öğenin kaynağı)
+        // katlanır gruptaki öğenin sıra numarası grubun içindeki yeridir (kutunun listesindeki değil): kutuya tıklanmış sayılır
+        const pk = lpPvPick(tab, secById(tab, sid), sid, hit && hit.hasAttribute('data-idx') && !hit.closest('.fbd') ? +hit.getAttribute('data-idx') : null);
+        if (!pk) return;
+        sid = pk[1];
+        if (pk[0] && pk[0] !== tab._cvs.cur) lpFire(this, 'lhd-tab', { tab: pk[0] });
+      }
+      // seçili kutudaki öğeye tıklamak öğe ayarını açar (ilk tıklama kutuyu seçer). Telefon ve kategori önizlemesinde sıra kayıtlı sırayla aynı olmayabilir: yalnız tablet düzeninde
+      if (hit && hit.hasAttribute('data-idx') && !tab._ph && !tab._cvs && sid && sid === this._config.selected) return lpFire(this, 'lhd-item', { section: sid, idx: +hit.getAttribute('data-idx') });
+      lpFire(this, 'lhd-select', { section: sid });
     });
   }
 
@@ -1321,15 +1825,19 @@ class IsmetHomeCard extends HTMLElement {
       const tmp = document.createElement('div'); tmp.innerHTML = lpIcon(own);
       const x = tmp.firstChild; x.setAttribute('data-n', own); el.replaceChild(x, old); return x;
     }
-    if (!LP_MDIC.map) { lpMdicLoad(); return old; }
-    if (own && lpIconFlat(own)) {
-      if (old.getAttribute('data-n') !== 'ha:' + own) { old.setAttribute('data-n', 'ha:' + own); old.className = 'lic haic'; old.innerHTML = '<ha-icon icon="' + esc(own) + '"></ha-icon>'; }
-      return old;
-    }
-    const k = lpMdicKey(lpEntIcon(st, own)) || lpMdicKey(lpStateIconName(st)) || LP_MDIC_FALLBACK;
+    // set yüklenmediyse simge tarayıcıdaki önbellekten çizilir (v0.33); önbellekte eksik bir cevap varsa dokunulmaz, set gelince çizilir
+    const pre = !LP_MDIC.map; let m0 = false;
+    if (pre) { lpMdicLoad(); if (!lpMdicSeed()) return old; m0 = !!LP_MDIC.miss; LP_MDIC.miss = false; }
+    const flat = !!own && lpIconFlat(own);
+    const k = flat ? null : lpMdicKey(lpEntIcon(st, own)) || lpMdicKey(lpStateIconName(st)) || LP_MDIC_FALLBACK;
     // renk verilmiş öğede simge tek renk (currentColor) çizilir, rengi CSS'ten (--ic)
-    const key = mono ? k + '#m' : k;
-    if (old.getAttribute('data-n') !== key) { old.setAttribute('data-n', key); old.className = 'lic mdic'; old.innerHTML = mono ? lpMono(k) : lpMdicGet(k); }
+    const key = flat ? 'ha:' + own : (mono ? k + '#m' : k), same = old.getAttribute('data-n') === key;
+    const svg = flat || same ? '' : (mono ? lpMono(k) : lpMdicGet(k));
+    if (pre) { const missed = !!LP_MDIC.miss; LP_MDIC.miss = m0 || missed; if (missed) return old; }
+    if (same) return old;
+    old.setAttribute('data-n', key);
+    if (flat) { old.className = 'lic haic'; old.innerHTML = '<ha-icon icon="' + esc(own) + '"></ha-icon>'; }
+    else { old.className = 'lic mdic'; old.innerHTML = svg; }
     return old;
   }
   // öğenin renkleri: simge rengi (color), açıkken renk (color_on), eşiğe göre renk (zones), arka plan tonu (bg). Simge tek renge geçerse true
@@ -1391,18 +1899,31 @@ class IsmetHomeCard extends HTMLElement {
   //   { popup: { title, card } }                          kartı panonun kendi penceresinde aç
   //   { action: 'more-info' | 'toggle' | 'navigate' | 'perform-action', ... }   HA'nın kart biçimi de olur
   // a yoksa def (varsayılan) yapılır. id: öğenin varlığı
-  _act(a, id, def) {
+  // panonun kendi penceresi olan değerler: makine durumu (dokun: Bitti'yken Boşaltıldı, değilse cihazın enerji penceresi; basılı tut: hep pencere)
+  // ve enerji değerleri (lpEnValOpen). true dönerse iş görülmüştür, HA'nın penceresi açılmaz
+  _own(id, hold) {
+    const h = this._hass, st = id && h && h.states ? h.states[id] : null;
+    if (st && lpCyIs(st)) { lpCyTap(this, id, !!hold); return true; }
+    if (lpEnIsVal(id) || lpEnKatCat(id)) { lpEnValOpen(this, id); return true; }
+    return false;
+  }
+  _act(a, id, def, hold) {
     const h = this._hass;
     if (a === undefined || a === null || a === '') a = def;
     if (!a) return;
     if (typeof a === 'string') {
-      if (a === 'more-info') { if (id) lpFire(this, 'hass-more-info', { entityId: id }); return; }
+      if (a === 'more-info') { if (id && !this._own(id, hold)) lpFire(this, 'hass-more-info', { entityId: id }); return; }
       if (a === 'toggle') {
         if (!id) return;
+        // aç/kapat servisi olmayan alan (kilit, alarm...): homeassistant.toggle bunları sessizce atlar; cihaz penceresi açılır (kod orada girilir)
+        if (LP_NOTOG.indexOf(id.split('.')[0]) >= 0) { lpFire(this, 'hass-more-info', { entityId: id }); return; }
+        // v0.32: ulaşılamayan cihaza komut gitmez (kapalı ışık gibi görünüp dokununca boşa komut gidiyordu); yedeği olan lamba hariç
+        if (h.states[id] && h.states[id].state === 'unavailable' && !lpTwinOf(id)) return;
         this._optTap(id);
         // yedek kontrolü olan lamba: entegrasyon önce hızlı yoldan dener, cevap gelmezse yedekten gönderir (twins.py)
-        if (lpTwinOf(id)) h.callService('ismet_home', 'control', { entity_id: id, action: 'toggle' });
-        else h.callService('homeassistant', 'toggle', { entity_id: id });
+        const pr = lpTwinOf(id) ? h.callService('ismet_home', 'control', { entity_id: id, action: 'toggle' }) : h.callService('homeassistant', 'toggle', { entity_id: id });
+        // komut reddedildiyse karo hemen gerçek duruma döner (v0.33; önce 5 sn açık görünüp sessizce geri dönüyordu)
+        if (pr && pr.catch) pr.catch(() => { if (LP_OPT.pend[id]) { delete LP_OPT.pend[id]; this._last = {}; if (this._sig) this._update(); } });
         return;
       }
       return;
@@ -1411,9 +1932,14 @@ class IsmetHomeCard extends HTMLElement {
     if (a.popup) { const pp = lhdIsObj(a.popup) ? a.popup : {}; IsmetCardPopup.open(h, { title: pp.title, card: pp.card }, this._lang); return; }   // pencere içeriği yalnız kart
     const sv = a.service || a.perform_action;
     if (!sv && typeof a.action === 'string') {
-      if (a.action === 'navigate' && a.navigation_path) { history.pushState(null, '', a.navigation_path); lpFire(window, 'location-changed', { replace: false }); return; }
+      if (a.action === 'navigate') {
+        const np = a.navigation_path;
+        if (typeof np !== 'string' || !np || /^[a-z][a-z0-9+.-]*:/i.test(np) || /^[\\/][\\/]/.test(np)) return;
+        try { history.pushState(null, '', np); } catch (e) { return; }
+        lpFire(window, 'location-changed', { replace: false }); return;
+      }
       if (a.action === 'url' && lhdSafeUrl(a.url_path)) { window.open(a.url_path, '_blank', 'noopener'); return; }
-      if (a.action === 'more-info' || a.action === 'toggle') this._act(a.action, a.entity || id); 
+      if (a.action === 'more-info' || a.action === 'toggle') this._act(a.action, a.entity || id, undefined, hold); 
       return;
     }
     if (typeof sv !== 'string' || sv.indexOf('.') < 0) return;
@@ -1443,10 +1969,19 @@ class IsmetHomeCard extends HTMLElement {
     if (vac) {
       const busy = mode === 'cleaning';
       kind = busy ? 'cool' : mode === 'error' ? 'err' : mode === 'returning' ? 'heat' : 'off';
-      sub = '<em>' + esc(lpClW(LP_VAC, lang, mode)) + '</em>' + (typeof a.battery_level === 'number' ? ' · %' + Math.round(a.battery_level) : '');
-      if (!na) right = ib(busy ? 'vpause' : 'vstart', busy ? 'mdi:pause' : 'mdi:play', busy) + ib('vdock', 'mdi:home-import-outline', mode === 'returning');
-      const fs = a.fan_speed_list || [];
-      more = chip('vstop', '', t(lang, 'cl_stop')) + chip('vloc', '', t(lang, 'cl_find')) + (fs.length ? chip('vfan', t(lang, 'cl_suction'), lpClW(LP_FANW, lang, a.fan_speed || '–')) : '');
+      sub = '<em>' + esc(lpClW(LP_VAC, lang, mode)) + '</em>' + (typeof a.battery_level === 'number' ? ' · ' + lpEnPct(a.battery_level, lang) : '');
+      // kapalı satırda tek düğme (başlat ya da duraklat), dar telefonda ad sığsın. Açıkken sağdaki düğme gizlenir,
+      // yerine iklimdeki hedef alanı gibi iki büyük düğme gelir: başlat/duraklat ve istasyona dön (v0.28.9)
+      // yalnız cihazın desteklediği düğmeler (VacuumEntityFeature: PAUSE 4, STOP 8, RETURN_HOME 16, FAN_SPEED 32, LOCATE 512, START 8192); öznitelik yoksa hepsi
+      const vf = a.supported_features === undefined || a.supported_features === null ? 0xFFFFFF : (+a.supported_features || 0);
+      const main = busy ? (vf & 4 ? 'vpause' : vf & 8 ? 'vstop' : null) : (vf & 8192 ? 'vstart' : null);
+      const mIc = main === 'vpause' ? 'mdi:pause' : main === 'vstop' ? 'mdi:stop' : 'mdi:play', mTx = main === 'vpause' ? 'cl_pause' : main === 'vstop' ? 'cl_stop' : 'cl_start';
+      if (!na && !el._open && main) right = ib(main, mIc, busy);   // kapalıyken tek düğme; istasyona dön açınca
+      const big = (c, icon, label, on, off) => '<button class="cbig' + (on ? ' on' : '') + '" data-c="' + c + '"' + (off ? ' disabled' : '') + '><ha-icon icon="' + icon + '"></ha-icon><span>' + esc(label) + '</span></button>';
+      const bigs = (main ? big(main, mIc, t(lang, mTx), busy) : '') + (vf & 16 ? big('vdock', 'mdi:home-import-outline', t(lang, 'cl_dock'), mode === 'returning', mode === 'docked') : '');
+      if (!na && bigs) stepH = '<div class="cstep cvac">' + bigs + '</div>';
+      const fs = vf & 32 ? a.fan_speed_list || [] : [];
+      more = (vf & 8 && main !== 'vstop' ? chip('vstop', '', t(lang, 'cl_stop')) : '') + (vf & 512 ? chip('vloc', '', t(lang, 'cl_find')) : '') + (fs.length ? chip('vfan', t(lang, 'cl_suction'), lpClW(LP_FANW, lang, a.fan_speed || '–')) : '');
       if (el._menu === 'vfan') { opts = fs; curO = a.fan_speed; }
     } else {
       const on = !na && mode !== 'off';
@@ -1455,14 +1990,16 @@ class IsmetHomeCard extends HTMLElement {
       const hum = lpNum(S[it.humidity_sensor]) !== null ? lpNum(S[it.humidity_sensor]) : (typeof a.current_humidity === 'number' ? a.current_humidity : null);
       const tgt = typeof el._tgt === 'number' ? el._tgt : (typeof a.temperature === 'number' ? a.temperature : null);
       const act = na ? t(lang, 'unavailable') : a.hvac_action ? lpClW(LP_HACT, lang, a.hvac_action) : lpClW(LP_HVAC, lang, mode);
-      sub = '<em>' + esc(act) + '</em>' + (cur !== null ? ' · ' + esc(t(lang, 'cl_now')) + ' ' + f1(cur) + '°' : '') + (hum !== null && el._open ? ' · %' + Math.round(hum) : '');
+      sub = '<em>' + esc(act) + '</em>' + (cur !== null ? ' · ' + esc(t(lang, 'cl_now')) + ' ' + f1(cur) + '°' : '') + (hum !== null && el._open ? ' · ' + lpEnPct(hum, lang) : '');
       // kapalıyken sağda yalnız hedef; karta dokununca açılır, hedef − + ve öbür ayarlar altta
       if (tgt !== null && !na) {
         right = el._open ? '' : '<b class="ctg ctv">' + f1(tgt) + '°</b>';
         stepH = '<div class="cstep"><button class="cbt" data-c="dn">−</button><b class="ctg">' + f1(tgt) + '°</b><button class="cbt" data-c="up">+</button></div>';
       }
       const modes = (a.hvac_modes || []).filter((m) => m !== 'off'), fans = a.fan_modes || [], sw = a.swing_modes || [];
-      more = chip('pw', t(lang, 'cl_power'), on ? t(lang, 'on') : t(lang, 'off'), on) +
+      // güç yalnız cihaz o yöne geçebiliyorsa: kapatmak için TURN_OFF (128) ya da 'off' modu, açmak için TURN_ON (256) ya da bir mod
+      const cf = +a.supported_features || 0, canPw = on ? !!(cf & 128) || (a.hvac_modes || []).indexOf('off') >= 0 : !!(cf & 256) || modes.length > 0;
+      more = (canPw ? chip('pw', t(lang, 'cl_power'), on ? t(lang, 'on') : t(lang, 'off'), on) : '') +
         (modes.length > 1 ? chip('mode', t(lang, 'cl_mode'), on ? lpClW(LP_HVAC, lang, mode) : '–') : '') +
         (fans.length ? chip('fan', t(lang, 'cl_fan'), lpClW(LP_FANW, lang, a.fan_mode || '–')) : '') +
         (sw.length ? chip('swing', t(lang, 'cl_swing'), lpClW(LP_FANW, lang, a.swing_mode || '–')) : '');
@@ -1470,10 +2007,11 @@ class IsmetHomeCard extends HTMLElement {
       if (el._menu === 'fan') { opts = fans; curO = a.fan_mode; }
       if (el._menu === 'swing') { opts = sw; curO = a.swing_mode; }
     }
+    if (el._open && !na) right = '<button class="cib" data-c="info" title="' + esc(t(lang, 'cl_more')) + '"><ha-icon icon="mdi:information-outline"></ha-icon></button>';   // açıkken ayrıntılar başlıkta
     let h = '<div class="cl1"><span class="cli">' + lpIcon(lpEntIcon(st, it.icon)) + '</span><div class="ct" data-c="tog"><b>' + name + '</b><span>' + sub + '</span></div><div class="crt">' + right + '</div>' +
       (na ? '' : '<span class="chev"><ha-icon icon="mdi:chevron-' + (el._open ? 'up' : 'down') + '"></ha-icon></span>') + '</div>';
     if (el._open && !na) {
-      h += stepH + '<div class="cl2">' + more + '<button class="cch cinf" data-c="info"><ha-icon icon="mdi:dots-horizontal"></ha-icon></button></div>';
+      h += stepH + (more ? '<div class="cl2 n' + (more.split('class="cch').length - 1) + '">' + more + '</div>' : '');
       if (opts.length) h += '<div class="cmenu">' + opts.map((o) => '<button class="cop' + (o === curO ? ' sel' : '') + '" data-o="' + esc(o) + '">' + esc(lpClW(omap, lang, o)) + '</button>').join('') + '</div>';
     }
     el.className = cls + ' k-' + kind + (na ? ' na' : '');
@@ -1498,7 +2036,18 @@ class IsmetHomeCard extends HTMLElement {
       }
       if (c === 'tog') { el._open = !el._open; el._menu = null; this._paintClr(el); return; }
       if (c === 'info') { lpFire(this, 'hass-more-info', { entityId: it.entity }); return; }
-      if (c === 'pw') { call('climate', st.state === 'off' ? 'turn_on' : 'turn_off'); return; }
+      if (c === 'pw') {
+        // TURN_ON (256) / TURN_OFF (128) desteklemeyen cihaza (ör. termostat vanası) HA bu komutları göndermez: modla açılıp kapanır (hâle kartı gibi)
+        const off = st.state === 'off';
+        ids().forEach((x) => {
+          const s2 = this._hass.states[x]; if (!s2) return;
+          const a2 = s2.attributes || {}, f = +a2.supported_features || 0, ms = (a2.hvac_modes || []).filter((m) => m !== 'off');
+          if (f & (off ? 256 : 128)) this._hass.callService('climate', off ? 'turn_on' : 'turn_off', { entity_id: x });
+          else if (!off) { if ((a2.hvac_modes || []).indexOf('off') >= 0) this._hass.callService('climate', 'set_hvac_mode', { entity_id: x, hvac_mode: 'off' }); }
+          else if (ms.length) this._hass.callService('climate', 'set_hvac_mode', { entity_id: x, hvac_mode: ms.indexOf('cool') >= 0 ? 'cool' : ms[0] });
+        });
+        return;
+      }
       if (c === 'vstart') { call('vacuum', 'start'); return; }
       if (c === 'vpause') { call('vacuum', 'pause'); return; }
       if (c === 'vdock') { call('vacuum', 'return_to_base'); return; }
@@ -1522,18 +2071,18 @@ class IsmetHomeCard extends HTMLElement {
     const na = st.state === 'unavailable';
     // açık/kapalı durumu olanlar (ikili sensör, zamanlayıcı, kişi...) duruma göre renklenir; ölçüm gösterenler hep canlı
     const two = LP_VAL_ONOFF.indexOf(d) >= 0, on = two && LP_VAL_ON.indexOf(st.state) >= 0;
-    el.className = (el._bar ? 'bar' : 'tile') + ' val' + (el._wide ? ' wide' : '') + (on ? ' on' : '') + (!two && !na ? ' live' : '') + (na ? ' na' : '');
+    el.className = (el._bar ? 'bar' : 'tile') + ' val' + (lpEnIsVal(st.entity_id) && !el._bar ? ' entl' : '') + (el._wide ? ' wide' : '') + (on ? ' on' : '') + (!two && !na ? ' live' : '') + (na ? ' na' : '');
     if (el._bar) el.style.setProperty('--p', '0%');
     el.style.removeProperty('--tile-rgb');
     const mono = this._colorize(el, it, st, on);
     const own = (on ? it.icon_on : (two ? it.icon_off : null)) || it.icon;
     this._icSwap(el, st, it, 0, own, mono);
     const nm = el.querySelector('.nm'), vl = el.querySelector(el._bar ? '.pc' : '.vl');
-    const nmT = this._tx(it.name) || a.friendly_name || st.entity_id, vlT = lpValText(this._hass, st, this._lang);
+    const nmT = this._tx(it.name) || (a.lhd_cycle === true && a.device_name) || a.friendly_name || st.entity_id, vlT = lpValText(this._hass, st, this._lang);
     // swap: ad üstte büyük, değer altta
-    nm.textContent = it.swap && !el._bar ? vlT : nmT;
-    vl.textContent = it.swap && !el._bar ? nmT : vlT;
-    const s2 = el.querySelector('.sl'); if (s2) s2.textContent = this._sec2(it, st) || '';
+    lpTxt(nm, it.swap && !el._bar ? vlT : nmT);
+    lpTxt(vl, it.swap && !el._bar ? nmT : vlT);
+    lpTxt(el.querySelector('.sl'), this._sec2(it, st) || '');
   }
   // düğme ya da satır görünümündeki varlık öğesi
   _paintEnt(el, st) {
@@ -1545,10 +2094,12 @@ class IsmetHomeCard extends HTMLElement {
     const rgb = on && !it._val && a.rgb_color ? 'rgb(' + a.rgb_color.join(',') + ')' : '';
     if (rgb) el.style.setProperty('--tile-rgb', rgb); else el.style.removeProperty('--tile-rgb');
     const mono = this._colorize(el, it, st, on);
-    const own = (on ? it.icon_on : (two ? it.icon_off : null)) || it.icon;
+    // Sade stilde satıra dönen Halo değeri (_full): duruma göre ad ve simge de (state_colors map: name, icon) Halo kartındaki gibi
+    const ms = it._full ? (lpMapStyle(it, this._hass.states) || {}) : {};
+    const own = (typeof ms.icon === 'string' && ms.icon) || (on ? it.icon_on : (two ? it.icon_off : null)) || it.icon;
     this._icSwap(row ? el : el.firstChild, st, it, 0, own, mono);
     const txt = it._val ? lpValText(this._hass, st, this._lang) : (na ? t(this._lang, 'unavailable') : (this._hass.formatEntityState ? lpValText(this._hass, st, this._lang) : (TXT[this._lang][st.state] ? t(this._lang, st.state) : st.state)));
-    el.querySelector(row ? '.rn' : '.sn').textContent = this._tx(it.name) || a.friendly_name || st.entity_id;
+    el.querySelector(row ? '.rn' : '.sn').textContent = (typeof ms.name === 'string' && ms.name) || this._tx(it.name) || (a.lhd_cycle === true && a.device_name) || a.friendly_name || st.entity_id;
     const s2 = this._sec2(it, st);
     el.querySelector(row ? '.rv' : '.sv').textContent = s2 !== null ? s2 : txt;
   }
@@ -1564,26 +2115,72 @@ class IsmetHomeCard extends HTMLElement {
   // --- durum güncellemesi (iskelete dokunmadan) ---
   // Saatte parlaklık: etkilenen ışıklar sekmedeki ışık karoları ve sekmenin odası (alanı) varsa o alandaki bütün ışıklar;
   // yalnız o an açık ve kısılabilir olanlar.
-  _bbIds() {
+  // off: true ise kapalı (ama ulaşılabilir) kısılabilir ışıklar da; yalnız sekmedeki karolar (alanın görünmeyen ışıkları kendiliğinden açılmasın)
+  _bbIds(off) {
     const h = this._hass, S = h.states, out = [], tab = this._bbTab;
     const add = (id) => {
       if (!id || id.split('.')[0] !== 'light' || out.indexOf(id) >= 0) return;
-      const st = S[id]; if (st && st.state === 'on' && lpBarCan(st)) out.push(id);
+      const st = S[id]; if (st && (off ? (st.state === 'on' || st.state === 'off') : st.state === 'on') && lpBarCan(st)) out.push(id);
     };
     (this._tiles || []).forEach((b) => add(b.getAttribute('data-light')));
-    if (tab && tab.area) {
+    if (!off && tab && tab.area) {
       const ents = h.entities || {}, devs = h.devices || {};
-      Object.keys(ents).forEach((id) => {
-        const e = ents[id];
-        if (!e || e.hidden || e.entity_category || id.split('.')[0] !== 'light') return;
-        const d = e.device_id && devs[e.device_id];
-        if ((e.area_id || (d && d.area_id)) === tab.area) add(id);
-      });
+      let C = this._bbA;   // alanın ışıkları: kayıt ya da alan değişince yeniden bulunur (v0.33; her güncellemede bütün kayıt geziliyordu)
+      if (!C || C.e !== ents || C.d !== devs || C.a !== tab.area) {
+        const ids = [];
+        Object.keys(ents).forEach((id) => {
+          const e = ents[id];
+          if (!e || e.hidden || e.entity_category || id.split('.')[0] !== 'light') return;
+          const d = e.device_id && devs[e.device_id];
+          if ((e.area_id || (d && d.area_id)) === tab.area) ids.push(id);
+        });
+        C = this._bbA = { e: ents, d: devs, a: tab.area, ids: ids };
+      }
+      C.ids.forEach(add);
     }
     return out;
   }
-  // kaydırınca etkilenecekler: açık ışıklar; hiçbiri açık değilse bu alandan en son kapatılanlar (yeniden açılır)
-  _bbTargets() { const L = this._bbIds(); return L.length ? L : (this._bbLast || []); }
+  // kaydırınca etkilenecekler: açık ışıklar; hiçbiri açık değilse bu sekmede en son açık olanlar (nasıl kapatıldıkları fark etmez;
+  // bu tarayıcıda saklanır, sayfa yenilense de kalır). Onlar da bilinmiyorsa hiçbir şey yapılmaz: kaydırma kendiliğinden bütün evi
+  // yakmasın. Ayar bright.all_off açıksa o durumda sekmedeki kısılabilir bütün ışık karoları açılır (v0.36, GitHub #22)
+  _bbKey() { const T = this._bbTab; return (T && T.id) || ''; }
+  _bbMemGet() {
+    if (!this._bbMem) { let m = null; try { m = JSON.parse(localStorage.getItem('lhd-bb-mem') || 'null'); } catch (e) {} this._bbMem = (m && typeof m === 'object' && !Array.isArray(m)) ? m : {}; }
+    return this._bbMem;
+  }
+  _bbMemSet(L) {
+    const k = this._bbKey(), a = this._bbMemGet()[k], old = Array.isArray(a) ? a : [];
+    if (old.length === L.length && old.every((x, i) => x === L[i])) { clearTimeout(this._bbMemT); this._bbMemT = 0; return; }
+    // liste küçülüyorsa (ışıklar tek tek kapanıyor, ulaşılamaz oluyor) hemen yazılmaz: 20 sn sonra hâlâ açık ışık varsa o zamanki liste.
+    // 20 sn: durumu geç bildiren ışıklar (evde Govee kutusu ötekilerden 5 sn'den fazla sonra kapandı, bellek yalnız o kaldı). Hepsi kapanınca sayaç iptal edilir (_bbPaint)
+    if (L.length < old.length && L.every((x) => old.indexOf(x) >= 0)) {
+      // aynı küçülmüş liste için sayaç yeniden başlatılmaz: evde her durum değişikliğinde (watt sensörleri, birkaç saniyede bir) buraya gelinir, sayaç hiç dolmuyordu (v0.36.0b6)
+      const g = k + '|' + L.join();
+      if (this._bbMemT && this._bbMemG === g) return;
+      clearTimeout(this._bbMemT); this._bbMemG = g;
+      this._bbMemT = setTimeout(() => { this._bbMemT = 0; if (this.isConnected === false || !this._hass || this._bbKey() !== k) return;   // kart ekrandan kalktı ya da sekme değişti: yazılmaz
+        const N = this._bbIds(); if (N.length) this._bbMemPut(k, N); }, 20000);
+      return;
+    }
+    clearTimeout(this._bbMemT); this._bbMemT = 0;
+    this._bbMemPut(k, L);
+  }
+  _bbMemPut(k, L) {
+    // her sekmenin kartı ayrı: yazmadan önce kayıt yeniden okunur (başka sekmenin kartının yazdığı silinmesin)
+    let f = null; try { f = JSON.parse(localStorage.getItem('lhd-bb-mem') || 'null'); } catch (e) {}
+    const M = Object.assign(this._bbMemGet(), f && typeof f === 'object' && !Array.isArray(f) ? f : {});
+    M[k] = L.slice();
+    try { localStorage.setItem('lhd-bb-mem', JSON.stringify(M)); } catch (e) {}
+  }
+  _bbTargets() {
+    const L = this._bbIds(); if (L.length) return L;
+    // bellekteki ışık hâlâ bu sekmenin karosu ya da alanının ışığı olmalı (sekmeden çıkarılan, başka odaya taşınan ışık yanmasın)
+    const T = this._bbTab, here = (this._tiles || []).map((b) => b.getAttribute('data-light')).concat(T && T.area && this._bbA && this._bbA.a === T.area ? this._bbA.ids : []);
+    const S = this._hass.states, ok = (id) => { const st = S[id]; return typeof id === 'string' && id.split('.')[0] === 'light' && !!st && (st.state === 'on' || st.state === 'off') && here.indexOf(id) >= 0; };
+    const a = this._bbMemGet()[this._bbKey()], M = (Array.isArray(a) ? a : []).filter(ok);
+    if (M.length) return M;
+    return lpBrightCfg().allOff ? this._bbIds(true) : [];
+  }
   _bbVal(L) {
     if (typeof this._bbDrag === 'number') return this._bbDrag;
     if (this._bbHold && Date.now() < this._bbHold.until) return this._bbHold.v;
@@ -1595,13 +2192,46 @@ class IsmetHomeCard extends HTMLElement {
     const el = this.shadowRoot && this.shadowRoot.querySelector('[data-bbar]');
     if (!el || !this._hass) return;
     const L = this._bbIds(), v = this._bbVal(L), lang = this._lang || 'tr';
+    if (!(this._config && (this._config.demo || this._config.edit))) { if (L.length) this._bbMemSet(L); else if (this._bbMemT) { clearTimeout(this._bbMemT); this._bbMemT = 0; } }   // en son açık olanlar: hepsi kapanınca kaydırma bunları yeniden açar
     el.classList.toggle('bbon', L.length > 0);
     el.classList.toggle('bboff', !L.length && typeof this._bbDrag !== 'number');
     el.querySelector('.bbf').style.width = v + '%';
-    el.querySelector('.bbv').textContent = v === 0 ? t(lang, 'off') : '%' + v;
+    el.querySelector('.bbv').textContent = v === 0 ? t(lang, 'off') : lpEnPct(v, lang);
   }
   // göreli kaydırma (panodaki çubuklar gibi): yatay hareket 8 px'i geçince başlar, dikey hareket sayfayı kaydırır;
   // bırakınca tek komut: %0 ise kapat, değilse brightness_pct. Gönderilen değer 3 sn ekranda kalır.
+  // çizimden sonra ölçüye bakan düzeltmeler (v0.32): yassı karo yan yana dizilir, kayan kutuda "aşağıda daha var" izi
+  // ızgara başka bir boyutta çizildi (tablet döndü, önizleme kutusu sonradan boyutlandı): sütun sayısı artık farklı mı
+  _gStale() { const T = this._gTab; return !!T && !!this._gC && this.isConnected && lpGridC(this, T) !== this._gC; }
+  _postSoon() {
+    if (this._postT) return;
+    const run = () => { this._postT = 0; try { this._post(); } catch (e) {} };
+    this._postT = window.requestAnimationFrame ? requestAnimationFrame(run) : setTimeout(run, 30);
+    setTimeout(() => { try { this._post(); } catch (e) {} }, 500);   // simgeler ve yazı tipi yerleşince bir kez daha
+  }
+  _post() {
+    const R = this.shadowRoot; if (!R) return;
+    if (this._ppScroll) { this._ppScroll = false; const pp = R.querySelector('.ppills .pp.sel'); if (pp && pp.scrollIntoView) { try { pp.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) {} } }
+    // karo, simge + ad üst üste sığmayacak kadar yassıysa (çok geniş ekran, çok satır) geniş karo düzenine geçer
+    const hb = this.getBoundingClientRect(), ultra = hb.height > 0 && hb.width / hb.height > 2;   // yalnız çok geniş ekran (21:9 ve üstü)
+    Array.prototype.forEach.call(R.querySelectorAll('.grid > .tile'), (el) => {
+      if (el.hasAttribute('data-wide')) return;
+      const w = el.offsetWidth, h = el.offsetHeight; if (!w || !h) return;
+      const flat = ultra && h < w * 0.48 + 30;
+      if (flat !== el.classList.contains('autow')) { el.classList.toggle('autow', flat); el.classList.toggle('wide', flat); }
+    });
+    // grafik küçük çizildiğinde eksen yazıları okunur kalsın (en çok 1,6 kat)
+    Array.prototype.forEach.call(R.querySelectorAll('svg.ench2'), (sv) => {
+      const vb = (sv.getAttribute('viewBox') || '').split(' '), w = sv.getBoundingClientRect().width, k = w && +vb[2] ? +vb[2] / w : 1;
+      sv.style.setProperty('--ts', String(Math.max(1, Math.min(1.6, k)).toFixed(2)));
+    });
+    Array.prototype.forEach.call(R.querySelectorAll('.sub, .box'), (el) => {
+      const chk = () => { const more = el.scrollHeight - el.clientHeight > 8, st = getComputedStyle(el).overflowY; const sc = more && (st === 'auto' || st === 'scroll');
+        el.classList.toggle('more', sc && el.scrollHeight - el.clientHeight - el.scrollTop > 8); };
+      if (!el._moreB) { el._moreB = true; el.addEventListener('scroll', chk, { passive: true }); }
+      chk();
+    });
+  }
   _bbBind(el) {
     let down = false, mode = null, sx = 0, sy = 0, sv = 0, w = 1, pid = null;
     el.addEventListener('pointerdown', (e) => {
@@ -1630,7 +2260,7 @@ class IsmetHomeCard extends HTMLElement {
       const v = this._bbDrag, L = this._bbTargets(); this._bbDrag = null;
       if (send && typeof v === 'number' && L.length && !(this._config && this._config.demo)) {
         this._bbHold = { v: v, until: Date.now() + 3000 };
-        if (v === 0) { this._bbLast = L.slice(); this._hass.callService('light', 'turn_off', { entity_id: L }); }
+        if (v === 0) this._hass.callService('light', 'turn_off', { entity_id: L });
         else this._hass.callService('light', 'turn_on', { entity_id: L, brightness_pct: v });
         setTimeout(() => this._bbPaint(), 3100);
       }
@@ -1674,8 +2304,195 @@ class IsmetHomeCard extends HTMLElement {
     const name = this._tx(it.name) || st.attributes.friendly_name || id;
     IsmetCardPopup._open(this._hass, { title: name, card: { type: 'picture-entity', entity: id, camera_view: 'live', show_name: false, show_state: false }, wide: true }, this._lang);
   }
+  // enerji kartlarını çiz: force değilse en çok 2 sn'de bir (güç sensörleri sık değişir); arada gelen değişiklik sonra çizilir
+  _enPaint(force) {
+    if (!this._ens || !this._ens.length || !this._hass) return;
+    const now = Date.now();
+    if (!force && now - this._enAt < 2000) {
+      if (!this._enT) this._enT = setTimeout(() => { this._enT = null; this._enPaint(true); }, 2000 - (now - this._enAt));
+      return;
+    }
+    if (this._tipHold) { if (!this._enT) this._enT = setTimeout(() => { this._enT = null; this._enPaint(true); }, 700); return; }
+    if (this._enDownT && now - this._enDownT < 400) { if (!this._enT) this._enT = setTimeout(() => { this._enT = null; this._enPaint(true); }, 420 - (now - this._enDownT)); return; }
+    clearTimeout(this._enT); this._enT = null; this._enAt = now;
+    const h = this._hass, M = lpEnGet(h, this._lang), ph = lpIsPhone(this._config);
+    this._enIds = lpEnIds(M); this._enLast = {};
+    this._enIds.forEach((id) => { this._enLast[id] = h.states[id]; });
+    this._ens.forEach((el) => {
+      const html = lpEnCard(h, M, el._item || {}, this._lang, ph);
+      if (el._html !== html) { el._html = html; el.innerHTML = html; }
+    });
+    this._tipShow();
+    if (this._enP && this._enP.draw) this._enP.draw();   // açık enerji penceresi de güncel kalsın
+    // ipuçları birden fazlaysa 6 sn'de bir sıradakine geçilir (yeniden çizmeden)
+    const many = this._ens.some((el) => el.querySelectorAll('.entip').length > 1);
+    if (many && !this._tipT) this._tipT = setInterval(() => { this._tipI = (this._tipI || 0) + 1; this._tipShow(); }, 6000);
+    if (!many && this._tipT) { clearInterval(this._tipT); this._tipT = null; }
+  }
+  _tipShow() {
+    (this._ens || []).forEach((el) => {
+      const L = el.querySelectorAll('.entip'); if (!L.length) return;
+      const k = (this._tipI || 0) % L.length;
+      for (let i = 0; i < L.length; i++) L[i].classList.toggle('on', i === k);
+    });
+  }
+  // İpucu olunca Enerji sekmesinin düğmesinde küçük nokta (Enerji sayfası → İpuçları, varsayılan kapalı)
+  _enDot() {
+    const R = this.shadowRoot, h = this._hass; if (!R || !h) return;
+    const on = lpEnTipCfg().dot === true && lpEnTipCfg().on !== false && !this._config.edit && !this._config.demo;
+    const tabs = on ? this._tabs().filter((T) => (T.sections || []).some((x) => x.type === 'energy' || lpEnOnly(x))) : [];
+    let n = 0;
+    if (tabs.length) { const M = lpEnGet(h, this._lang); n = M ? lpEnTips(h, M, this._lang).length : 0; }
+    R.querySelectorAll('.navb[data-nav], .pbi[data-nav]').forEach((b) => { const id = b.getAttribute('data-nav'); b.classList.toggle('endot', n > 0 && tabs.some((T) => T.id === id)); });
+    R.querySelectorAll('.pbi[data-cat="energy"]').forEach((b) => b.classList.toggle('endot', n > 0));   // telefonda kategori çubuğu
+  }
+  // dokunuşlar: kategori karosu o kategorinin cihazlarını açar, cihaz satırı cihaz penceresini
+  _enBind(el) {
+    // ipucu: dokununca ilgili cihaz, basılı tutunca "bunu gösterme" (bu cihazda)
+    // eski Safari'de pointer olayı yok: dokunma ve fare ayrı
+    let hold = null, held = false, touched = 0;
+    const stop = () => { clearTimeout(hold); hold = null; this._tipHold = false; };
+    const begin = (tg) => {
+      const tp = tg && tg.closest ? tg.closest('[data-entip]') : null; if (!tp) return;
+      held = false; stop();
+      this._tipHold = true;   // basılıyken yeniden çizilmesin (eski Safari dokunuşu kopan düğüme gönderir)
+      hold = setTimeout(() => { hold = null; held = true; this._tipHold = false; lpEnTipHide(tp.getAttribute('data-entip')); tp.classList.add('gone'); setTimeout(() => { this._enPaint(true); this._enDot(); }, 500); }, LP_HOLD_MS);
+    };
+    el.addEventListener('touchstart', (e) => { touched = Date.now(); begin(e.target); }, { passive: true });
+    el.addEventListener('mousedown', (e) => { if (Date.now() - touched > 800 && e.button === 0) begin(e.target); });
+    ['touchend', 'touchcancel', 'touchmove', 'mouseup', 'mouseleave'].forEach((ev) => el.addEventListener(ev, stop, { passive: true }));
+    el.addEventListener('contextmenu', (e) => { if (e.target && e.target.closest && e.target.closest('[data-entip]')) e.preventDefault(); });
+    el.addEventListener('click', (e) => {
+      const tg = e.target && e.target.closest ? e.target : null; if (!tg) return;
+      const tip = tg.closest('[data-entip]');
+      if (tip) { if (held) { held = false; return; } const te = tip.getAttribute('data-tipent'); if (te && !this._config.demo) lpFire(this, 'hass-more-info', { entityId: te }); return; }
+      // v0.30: cihaza, kategoriye ve halkaya dokununca panonun kendi penceresi; grafikte dokunulan saatin değeri
+      const dv = tg.closest('[data-endev]'); if (dv) { this._enOpen({ k: 'dev', id: dv.getAttribute('data-endev') }); return; }
+      const pg = tg.closest('[data-enpg]');   // v0.31: Analiz ve Raporlar pencereleri
+      if (pg) {
+        const now = new Date();
+        if (pg.getAttribute('data-enpg') === 'rep') this._enOpen({ k: 'rep', mode: 'm', y: now.getFullYear(), m: now.getMonth() });
+        else { let show = null; try { show = JSON.parse(decodeURIComponent(pg.getAttribute('data-enshow') || '')); } catch (x) {} this._enOpen({ k: 'ana', show: show }); }
+        return;
+      }
+      const dy = tg.closest('[data-enday]'); if (dy) { lpExDayTip(dy, e.clientX, lpEnGet(this._hass, this._lang), this._lang); return; }
+      const cat = tg.closest('[data-encat]'), more = tg.closest('[data-enmore]');
+      if (cat) { this._enPop(cat.getAttribute('data-encat')); return; }
+      if (tg.closest('[data-enall]') && !more) { this._enPop('__all'); return; }
+      if (more && more.getAttribute('data-enmore')) {
+        const v = more.getAttribute('data-enmore'), M = lpEnGet(this._hass, this._lang), d = M && M.devs ? M.devs.filter((x) => x.p === v)[0] : null;
+        if (d) { this._enOpen({ k: 'dev', id: d.id }); return; }
+        if (!this._config.demo) lpFire(this, 'hass-more-info', { entityId: v });
+      }
+    });
+  }
+  _enPop(catId) { this._enOpen({ k: 'cat', id: catId }); }
+  // enerji penceresi (v0.30): kategori, cihaz ya da "şu an çekenler"; veri gelince ve değerler değişince yeniden çizilir.
+  // Tablette ortada, telefonda alttan açılır. Listeden cihaza geçince Geri ile önceki pencereye dönülür.
+  // nav: true = geri tuşuyla ya da pano kapanırken (geçmişe dokunulmaz), 'keep' = içinden başka sayfası açılıyor (geçmiş adımı kalır)
+  _enClose(nav) {
+    const P = this._enP; this._enP = null; if (!P) return;
+    lpPauseUnder(false);
+    if (P.unsub) P.unsub(); clearTimeout(P.armT); clearTimeout(P.idleT);
+    if (P.el && P.el.parentNode) P.el.parentNode.removeChild(P.el);
+    if (nav !== 'keep' && this._enH) { window.removeEventListener('popstate', this._enH); this._enH = null; if (nav !== true) { try { history.back(); } catch (e) {} } }
+  }
+  _enOpen(V, keep) {
+    const R = this.shadowRoot; if (!R || this.isConnected === false) return;   // sayfadan çıkmış kartta pencere açılmaz (geçmiş adımı, duran animasyonlar)
+    const M0 = lpEnGet(this._hass, this._lang); if (!M0) return;
+    const stack = keep && this._enP ? this._enP.stack.concat([this._enP.P]) : [];
+    this._enClose('keep');
+    // geri tuşu pencereyi kapatsın (ışık penceresindeki gibi; v0.35.1: açık kalıyor, geri tuşu panodan çıkıyordu)
+    if (!this._enH && !this._config.demo && !this._config.edit) {
+      try { history.pushState(Object.assign({}, history.state, { lhdPop: 1 }), ''); this._enH = () => { window.removeEventListener('popstate', this._enH); this._enH = null; this._enClose(true); }; window.addEventListener('popstate', this._enH); } catch (e) { this._enH = null; }
+    }
+    const ph = lpIsPhone(this._config), pop = document.createElement('div');
+    pop.className = 'enpop expop' + (ph ? ' ph' : '');
+    R.appendChild(pop);
+    const S = { el: pop, P: V, stack: stack, arm: false };
+    this._enP = S;
+    lpPauseUnder(true);
+    const popDn = () => { S.down = Date.now(); };
+    pop.addEventListener('touchstart', popDn, { passive: true }); pop.addEventListener('mousedown', popDn);
+    S.draw = () => {
+      if (this._enP !== S) return;
+      if (S.down && Date.now() - S.down < 400) { if (!S.dt) S.dt = setTimeout(() => { S.dt = null; S.draw(); }, 420); return; }   // basılıyken çizme
+      const M = lpEnGet(this._hass, this._lang); if (!M) return;
+      const html = lpExPopHtml(this._hass, M, S.P, this._lang, ph, S.arm, S.stack.length > 0);
+      if (!html) { this._enClose(); return; }
+      if (pop._h !== html) { const sc = pop.firstChild ? pop.firstChild.scrollTop : 0; pop._h = html; pop.innerHTML = html; if (pop.firstChild) pop.firstChild.scrollTop = sc; }
+      // aç/kapat düğmesinin varlığı: durumu değişince pencere yeniden çizilir (güç sensörü değişmese de düğme doğru yazsın)
+      const ab = pop.querySelector('[data-enact]'); S.act = ab ? ab.getAttribute('data-enact') : null; S.actSt = S.act ? this._hass.states[S.act] : null;
+      const cb = pop.querySelector('[data-ency]'); S.cy = cb ? cb.getAttribute('data-ency') : null; S.cySt = S.cy ? this._hass.states[S.cy] : null;
+    };
+    S.unsub = lpEnSub(S.draw);
+    S.draw();
+    // v0.32 telefonda: tutamaç vardı ama aşağı çekince kapanmıyordu. İçerik en üstteyken aşağı çekince kapanır (grafikler hariç)
+    if (ph) {
+      let sy = null;
+      pop.addEventListener('touchstart', (e) => { const pd = pop.firstChild, t1 = e.target && e.target.closest ? e.target.closest('svg, [data-enday]') : null; sy = pd && !t1 && pd.scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true });
+      pop.addEventListener('touchmove', (e) => { if (sy === null || !pop.firstChild) return; const dy = e.touches[0].clientY - sy; if (dy > 0) { pop.firstChild.style.transition = 'none'; pop.firstChild.style.transform = 'translateY(' + dy + 'px)'; } }, { passive: true });
+      pop.addEventListener('touchend', (e) => { if (sy === null) return; const dy = e.changedTouches[0].clientY - sy; sy = null; if (pop.firstChild) { pop.firstChild.style.transition = ''; pop.firstChild.style.transform = ''; } if (dy > 90) this._enClose(); }, { passive: true });
+    }
+    // tablette 2 dakika dokunulmazsa pencere kapanır, ekran canlı görünüme döner
+    if (!ph) { const idle = () => { clearTimeout(S.idleT); S.idleT = setTimeout(() => { if (this._enP === S) this._enClose(); }, 120000); }; idle(); ['pointerdown', 'touchstart', 'wheel'].forEach((ev) => pop.addEventListener(ev, idle, { passive: true })); }
+    pop.addEventListener('click', (e) => {
+      const t0 = e.target, c = (q) => (t0.closest ? t0.closest(q) : null);
+      if (t0 === pop || c('[data-enclose]')) { this._enClose(); return; }
+      if (c('[data-enback]')) { const st = S.stack.slice(), prev = st.pop(); this._enOpen(prev); if (this._enP) this._enP.stack = st; if (this._enP) this._enP.draw(); return; }
+      const dv = c('[data-endev]'); if (dv) { this._enOpen({ k: 'dev', id: dv.getAttribute('data-endev') }, true); return; }
+      const ct = c('[data-encat]'); if (ct) { this._enOpen({ k: 'cat', id: ct.getAttribute('data-encat') }, true); return; }
+      const rp = c('[data-enrep]');
+      if (rp && S.P.k === 'rep') {   // rapor: ay / yıl, önceki / sonraki dönem
+        const a = rp.getAttribute('data-enrep'), Q = Object.assign({}, S.P), now = new Date();
+        if (a === 'mode:m') { Q.mode = 'm'; if (Q.y === now.getFullYear()) Q.m = now.getMonth(); else Q.m = 11; }
+        else if (a === 'mode:y') Q.mode = 'y';
+        else if (Q.mode === 'y') Q.y += a === 'next' ? 1 : -1;
+        else { const d = new Date(Q.y, Q.m + (a === 'next' ? 1 : -1), 1); Q.y = d.getFullYear(); Q.m = d.getMonth(); }
+        if (Q.mode === 'y' ? Q.y > now.getFullYear() : (Q.y > now.getFullYear() || (Q.y === now.getFullYear() && Q.m > now.getMonth()))) return;
+        S.P = Q; S.draw(); return;
+      }
+      if (c('[data-encsv]') && S.P.k === 'rep') {
+        const f = lpErCsv(this._hass, lpEnGet(this._hass, this._lang), S.P, this._lang); if (!f) return;
+        try { const u = URL.createObjectURL(new Blob([f.text], { type: 'text/csv;charset=utf-8' })), a = document.createElement('a'); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(u); a.remove(); }, 1000); } catch (x) {}
+        return;
+      }
+      const ac = c('[data-enact]');
+      if (ac) {
+        const id = ac.getAttribute('data-enact'), st = this._hass.states[id], dom = id.split('.')[0];
+        if (this._config.demo || !st) return;
+        // priz ya da anahtar kapatmak iki dokunuş ister (bilgisayar gibi bir cihaz yanlışlıkla kapanmasın); ışık tek dokunuş
+        if (dom !== 'light' && st.state === 'on' && !S.arm) { S.arm = true; S.draw(); clearTimeout(S.armT); S.armT = setTimeout(() => { S.arm = false; S.draw(); }, 4000); return; }
+        S.arm = false; clearTimeout(S.armT);
+        this._hass.callService(dom, 'toggle', { entity_id: id });
+        S.draw();
+        return;
+      }
+      const more = c('[data-enmore]');
+      if (more && more.getAttribute('data-enmore') && !this._config.demo) { lpFire(this, 'hass-more-info', { entityId: more.getAttribute('data-enmore') }); }
+    });
+  }
+  _navSensorsPaint() {
+    const h = this._hass, lang = this._lang;
+    (this._navSensors || []).forEach((el) => {
+      const id = el.getAttribute('data-nav-sensor'), st = h.states[id];
+      if (st && this._last[id] === st) return;
+      const presence = el.hasAttribute('data-presence');
+      const full = !st || st.state === 'unavailable' ? t(lang, 'unavailable') : st.state === 'unknown' ? '—' :
+        presence ? (st.state === 'on' ? t(lang, 'present') : st.state === 'off' ? t(lang, 'absent') : '—') : lpValText(h, st, lang);
+      const text = presence ? full : lpTabSensorText(st, el.getAttribute('data-nk'), lang);
+      lpTxt(el.querySelector('.ntval'), text);
+      el.title = ((st && st.attributes.friendly_name) || id) + ': ' + full;
+      if (presence) { el.setAttribute('aria-label', el.title); el.parentNode.title = el.title; }
+      el.classList.toggle('active', presence && !!st && st.state === 'on');
+    });
+  }
   _update() {
     const h = this._hass, S = h.states, lang = this._lang;
+    this._navSensorsPaint();
+    this._headerPaint();
+    const RF = this.shadowRoot;   // katlanır grubun başlığında kaç öğe, kaçı açık
+    if (RF) RF.querySelectorAll('[data-fcnt]').forEach((el) => { const n = +el.getAttribute('data-fn') || 0, on = el.getAttribute('data-fcnt').split(',').filter((id) => id && S[id] && LP_ON.indexOf(S[id].state) >= 0).length; const tx = t(lang, on ? 'fold_on' : 'fold_n', { n: n, on: on }); if (el.textContent !== tx) el.textContent = tx; el.classList.toggle('on', on > 0); });
     // LEC odalarındaki bir ışık değiştiyse o odada oynayan efekti yeniden sor
     if (this._lecRooms && this._lecRooms.length && !this._config.edit) {
       const seen = {};
@@ -1696,8 +2513,9 @@ class IsmetHomeCard extends HTMLElement {
       if (rgb) el.style.setProperty('--tile-rgb', rgb); else el.style.removeProperty('--tile-rgb');
       const mono = this._colorize(el, it, st, on);
       this._icSwap(el, st, it, 0, undefined, mono);
-      el.querySelector('.nm').textContent = this._tx(it.name) || a.friendly_name || id;
-      const s2 = el.querySelector('.sl'); if (s2) s2.textContent = this._sec2(it, st) || '';
+      lpTxt(el.querySelector('.nm'), this._tx(it.name) || a.friendly_name || id);
+      if (st.state === 'unavailable') el.setAttribute('data-na', t(lang, 'unavailable')); else if (el.hasAttribute('data-na')) el.removeAttribute('data-na');
+      lpTxt(el.querySelector('.sl'), this._sec2(it, st) || '');
     });
     (this._rows || []).forEach((el) => {
       const id = el.getAttribute('data-row'), st = S[id];
@@ -1708,7 +2526,7 @@ class IsmetHomeCard extends HTMLElement {
       else if (st.state === 'playing') txt = a.media_title ? a.media_title + (a.media_artist ? ' · ' + a.media_artist : '') : t(lang, 'playing');
       else txt = TXT[lang][st.state] ? t(lang, st.state) : st.state;
       el.className = 'row' + (st.state === 'playing' || st.state === 'on' ? ' on' : '');
-      el.innerHTML = lpIcon(lpEntIcon(st)) + '<div class="rt"><div class="rn">' + esc(a.friendly_name || id) + '</div><div class="rs">' + esc(txt) + '</div></div>';
+      el.innerHTML = lpIcon(lpEntIcon(st)) + '<div class="rt"><div class="rn">' + esc(this._tx((el._item || {}).name) || a.friendly_name || id) + '</div><div class="rs">' + esc(txt) + '</div></div>';
     });
     (this._clrs || []).forEach((el) => this._paintClr(el));
     (this._vals || []).forEach((el) => {
@@ -1718,6 +2536,15 @@ class IsmetHomeCard extends HTMLElement {
       this._paintVal(el, st);
     });
     (this._pets || []).forEach((el) => lpPetPaint(el, lang, Date.now()));
+    (this._badges || []).forEach((el) => {
+      const w = lpEnWSum(S, el._pw), lst = S[el.getAttribute('data-light')], on = !!lst && LP_ON.indexOf(lst.state) >= 0;
+      let b = el.querySelector('.enb');
+      if (w === null || !(on || lpEnBadge() === 'always')) { if (b) b.parentNode.removeChild(b); return; }
+      if (!b) { b = document.createElement('span'); b.className = 'enb'; el.appendChild(b); }
+      b.textContent = w > 0 && w < 10 && Math.round(w) !== w ? lpEnNum(w, 1, lang) + ' W' : lpEnWs(w, lang);
+      b.classList.toggle('off', !on);
+    });
+    if (this._ens && this._ens.length) this._enPaint(false);
     (this._cams || []).forEach((el) => {
       const id = el.getAttribute('data-cam'), st = S[id];
       if (!st || this._last[id] === st) return;
@@ -1725,11 +2552,11 @@ class IsmetHomeCard extends HTMLElement {
       const pic = typeof st.attributes.entity_picture === 'string' && /^\/[^\/\\]/.test(st.attributes.entity_picture) ? st.attributes.entity_picture : '';
       const it = el._item || {}, off = st.state === 'unavailable' || st.state === 'unknown' || !pic;
       el.classList.toggle('na', off);
-      el.querySelector('.cnm').textContent = this._tx(it.name) || st.attributes.friendly_name || id;
+      lpTxt(el.querySelector('.cnm'), this._tx(it.name) || st.attributes.friendly_name || id);
       if (!off && el._pic !== pic) { el._pic = pic; el._at = 0; el._fail = 0; this._camLoad(el); }
     });
-    (this._txEls || []).forEach((el) => { el.textContent = this._tx(el.getAttribute('data-tx')); });
-    (this._ssEls || []).forEach((el) => { const it = el._item || {}; el.textContent = this._sec2(it, it.entity ? S[it.entity] : null) || ''; });
+    (this._txEls || []).forEach((el) => lpTxt(el, this._tx(el.getAttribute('data-tx'))));
+    (this._ssEls || []).forEach((el) => { const it = el._item || {}; lpTxt(el, this._sec2(it, it.entity ? S[it.entity] : null) || ''); });
     (this._ents || []).forEach((el) => {
       const id = el.getAttribute('data-ent'), st = lpEff(S, id);
       lpOptRemember(S[id]);

@@ -11,10 +11,13 @@ const LP_POP_ACCENT = '#F0A93B';
 const LP_POP_CSS = `
 :host { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 9000; display: block; font-family: var(--paper-font-body1_-_font-family, Roboto, Noto, sans-serif);
   -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
-.bg { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.55); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); opacity: 0; transition: opacity 0.18s; }
+.bg { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.55); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); opacity: 0; transition: opacity 0.12s; }
 .pan { position: absolute; left: 50%; top: 50%; width: 560px; max-width: calc(100vw - 16px); max-height: calc(100vh - 24px); overflow-y: auto; -webkit-overflow-scrolling: touch;
   box-sizing: border-box; padding: 18px; border-radius: 30px; background: #131416; color: #ECEDEF; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
-  transform: translate(-50%, -46%) scale(0.98); opacity: 0; transition: transform 0.2s ease-out, opacity 0.18s; }
+  transform: translate(-50%, -46%) scale(0.98); opacity: 0; transition: transform 0.12s ease-out, opacity 0.12s; }
+/* basılı durum: düğmeler dokunulduğu anda tepki verir (v0.33) */
+.x, .pw, .sw div, .fx div, [data-k], [data-tab], [data-seg], [data-cv], [data-ta] { transition: transform 0.06s ease-out; }
+.x:active, .pw:active, .sw div:active, .fx div:active, [data-k]:active, [data-tab]:active, [data-seg]:active, [data-cv]:active, [data-ta]:active { -webkit-transform: scale(0.94); transform: scale(0.94); }
 :host(.in) .bg { opacity: 1; }
 :host(.in) .pan { transform: translate(-50%, -50%); opacity: 1; }
 .box { background: #1E2024; border-radius: 18px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55); }
@@ -75,7 +78,7 @@ const LP_POP_CSS = `
 .grab { display: none; }
 /* telefon seçeneği: pencere ekranın altından açılır, aşağı çekince kapanır */
 :host(.sheet) .pan { left: 0; right: 0; top: auto; bottom: 0; width: 100%; max-width: 100%; max-height: 90vh; border-radius: 28px 28px 0 0;
-  padding: 10px 14px calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateY(100%); opacity: 1; transition: transform 0.26s ease-out; }
+  padding: 10px 14px calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateY(100%); opacity: 1; transition: transform 0.2s ease-out; }
 :host(.sheet.in) .pan { transform: translateY(0); }
 :host(.sheet) .grab { display: block; width: 44px; height: 5px; border-radius: 9px; background: #3A3F4A; margin: 2px auto 12px; }
 /* v0.17 panonun genel stili (base.css ile aynı ölçüler): pencere bölüm kutusu gibi cam, içindekiler karo gibi;
@@ -108,6 +111,13 @@ const LP_POP_CSS = `
 :host(.inbox.sheet) .pan { max-width: 100%; max-height: 90%; }
 :host(.inbox.ph) .col { grid-template-columns: 1fr; }
 :host(.inbox.ph:not(.sheet)) .pan { padding: 12px; border-radius: 24px; }
+/* ulaşılamayan lamba (perde penceresi gibi): kaydırıcı, güç, sekmeler ve renkler soluk ve dokunulmaz; başlıkta kısa not.
+   Yedeği olan lambada (karolardaki gibi) güç düğmesi açık kalır */
+.hd .nm i[data-na] { display: none; font-style: normal; color: #E0A458; font-size: 13px; margin-left: auto; padding-left: 10px; white-space: nowrap; }
+.lpna .hd .nm i[data-na] { display: inline; }
+.lpna .sl, .lpna .pw, .lpna .tabs, .lpna .pane { opacity: 0.35; pointer-events: none; }
+.lpna .pane { -webkit-filter: grayscale(1); filter: grayscale(1); }
+.lpna.lptw [data-pw] { opacity: 1; pointer-events: auto; }
 `;
 const LP_POP_TXT = {
   tr: { color: 'Renk', effect: 'Efekt', segment: 'Segment', off: 'Kapalı', on: 'Açık', lec: 'Efekt ekranını aç', noFx: 'Bu ışığın efekti yok', unav: 'Ulaşılamıyor', seg: 'Segment {n}' },
@@ -150,16 +160,24 @@ function lpDrag(el, onMove, onEnd) {
 }
 
 const LP_POP = { cur: null };
+// yeni pencere açılırken açık olanlar (ışık / perde / kart penceresi) kapanır; tarayıcı geçmişinde adımı olan varsa
+// yeni pencere o adımı devralır (true): yoksa her pencere bir adım daha ekliyor, Geri bir kez boşa basılıyordu (v0.36)
+function lpPopTake() {
+  const L = [LP_POP.cur, typeof LP_CPOP !== 'undefined' ? LP_CPOP.cur : null].filter((x) => x && !x._closed);
+  const adopt = L.some((x) => x._pushed);
+  L.forEach((x) => x.close(true));
+  return adopt;
+}
 class IsmetLightPopup {
   // id: ışık; item: karodaki ad/simge; room: LEC odası (yoksa sekmenin alanı)
   // opts.mount: pencere bu kutunun içinde açılır (Otomatik kur / Stil seç önizlemesi); opts.sheet: alttan, opts.phone: telefon ölçüsü
   static open(hass, id, item, room, opts) {
-    if (LP_POP.cur) LP_POP.cur.close(true);
-    const p = new IsmetLightPopup(hass, id, item || {}, room || null, opts);
+    const adopt = lpPopTake();
+    const p = new IsmetLightPopup(hass, id, item || {}, room || null, Object.assign({}, opts, { adopt: adopt }));
     LP_POP.cur = p;
     return p;
   }
-  static update(hass) { if (LP_POP.cur) LP_POP.cur.hass = hass; }
+  static update(hass) { if (LP_POP.cur) { try { LP_POP.cur.hass = hass; } catch (e) {} } }   // pencerenin hatası panonun güncellemesini durdurmasın
 
   constructor(hass, id, item, room, opts) {
     opts = opts || {};
@@ -177,7 +195,7 @@ class IsmetLightPopup {
     // alttan açılan pencere: başlıktan ya da tutamaktan aşağı çekince kapanır (kaydırıcılar ve renk çemberi kendi sürüklemesini kullanır)
     let sy = null;
     this._pan.addEventListener('touchstart', (e) => {
-      const t = e.target && e.target.closest ? e.target.closest('[data-sl], .wh, .fx, .segs') : null;
+      const t = e.target && e.target.closest ? e.target.closest('[data-sl], .wh, .fx, .segs, .win') : null;
       sy = this._sheet && !t && this._pan.scrollTop <= 0 ? e.touches[0].clientY : null;
     }, { passive: true });
     this._pan.addEventListener('touchmove', (e) => {
@@ -196,15 +214,18 @@ class IsmetLightPopup {
     // geri tuşu pencereyi kapatsın (Android tablet, tarayıcı)
     this._pop = () => this.close(true);
     if (this._mount) this._pushed = false;   // önizlemede tarayıcı geçmişine dokunulmaz
+    else if (opts.adopt) { this._pushed = true; window.addEventListener('popstate', this._pop); }   // kapanan pencerenin adımı
     else try { history.pushState(Object.assign({}, history.state, { lhdPop: 1 }), ''); this._pushed = true; window.addEventListener('popstate', this._pop); } catch (e) { this._pushed = false; }
     (this._mount || document.body).appendChild(this._host);
     this._render();
+    if (!this._mount && typeof lpPauseUnder === 'function') lpPauseUnder(true);
     requestAnimationFrame(() => requestAnimationFrame(() => this._host.classList.add('in')));
   }
   close(fromNav) {
     if (this._closed) return;
     this._closed = true;
     if (LP_POP.cur === this) LP_POP.cur = null;
+    if (!this._mount && typeof lpPauseUnder === 'function') lpPauseUnder(false);
     window.removeEventListener('keydown', this._key, true);
     window.removeEventListener('popstate', this._pop);
     if (this._pushed && !fromNav) { try { history.back(); } catch (e) {} }
@@ -226,11 +247,11 @@ class IsmetLightPopup {
     return v;
   }
   _caps(id) {
-    const st = this._h.states[id], a = (st && st.attributes) || {}, m = a.supported_color_modes || [];
+    const st = this._h.states[id], a = (st && st.attributes) || {}, m = Array.isArray(a.supported_color_modes) ? a.supported_color_modes : [];   // liste değilse yok sayılır
     const color = m.some((x) => ['hs', 'xy', 'rgb', 'rgbw', 'rgbww'].indexOf(x) >= 0);
     const ct = m.indexOf('color_temp') >= 0 || color;
     const dim = color || ct || m.indexOf('brightness') >= 0 || m.indexOf('white') >= 0;
-    return { color: color, ct: ct, dim: id.indexOf('light.') === 0 && dim, fx: (a.effect_list || []).filter((x) => x).length > 0 };
+    return { color: color, ct: ct, dim: id.indexOf('light.') === 0 && dim, fx: (Array.isArray(a.effect_list) ? a.effect_list : []).filter((x) => x).length > 0 };
   }
   _lecRoom() { return LEC.installed(this._h) ? (LEC.roomOf(this._id) || (LEC.hasRoom(this._room) ? this._room : null)) : null; }
   _tabs() {
@@ -249,14 +270,16 @@ class IsmetLightPopup {
     // sınıf baştan yazılırken açılış sınıfı (in) korunur; yoksa sekme değişince pencere görünmez olur ama ekranı kaplamaya devam eder
     if (this._host) { const inn = this._host.classList.contains('in'); this._host.className = 'ismet-light-popup ic-' + lpIconMode() + (this._sheet ? ' sheet' : '') + (this._mount ? ' inbox' + (this._inPh ? ' ph' : '') : '') + (inn ? ' in' : ''); this._host.style.setProperty('--lp-ic-on', lpIconTint()); }
     const tabs = this._tabs();
+    this._tabK = tabs.join();   // çizilen sekmeler: cihazın özellikleri değişince (_sync) pencere yeniden kurulur
     if (tabs.indexOf(this._tab) < 0) this._tab = tabs[0] || null;
-    let h = (this._sheet ? '<div class="grab"></div>' : '') + '<div class="hd"><div class="box nm">' + icon + '<b>' + esc(name) + '</b></div><div class="x" data-x><ha-icon icon="mdi:close"></ha-icon></div></div>' +
+    let h = (this._sheet ? '<div class="grab"></div>' : '') + '<div class="hd"><div class="box nm">' + icon + '<b>' + esc(name) + '</b><i data-na></i></div><div class="x" data-x><ha-icon icon="mdi:close"></ha-icon></div></div>' +
       '<div class="box row" style="margin-top:14px">' + this._sliderHtml(this._id, name, icon) + '<div class="pw" data-pw><ha-icon icon="mdi:power"></ha-icon></div></div>';
     if (tabs.length > 1 || (tabs.length === 1 && tabs[0] !== 'color')) {
       h += '<div class="box tabs" style="margin-top:14px">' + tabs.map((k) => '<div class="tab' + (k === this._tab ? ' on' : '') + '" data-tab="' + k + '">' + esc(this._t(k)) + '</div>').join('') + '</div>';
     }
     if (this._tab) h += '<div class="box pane" style="margin-top:14px">' + this._paneHtml() + '</div>';
     this._pan.innerHTML = h;
+    this._pan.style.minHeight = this._keepH ? this._keepH + 'px' : '';
     this._bind();
     this._sync();
   }
@@ -265,11 +288,12 @@ class IsmetLightPopup {
   }
   _target() { const segs = this._segments(); return this._tab === 'segment' && segs[this._seg] ? segs[this._seg] : this._id; }
   _colorHtml(id) {
-    const c = this._caps(id);
+    const c = this._caps(id), g = lpLightPopCfg();
+    const kel = g.kelvin ? g.kelvin.map((k) => [k, lpKelvinCss(k)]) : LP_POP_KELVIN, sw = g.colors || LP_POP_SWATCH;   // yönetim panelinden özelleştirilebilir
     let h = '';
-    if (c.ct) h += '<div class="kel">' + LP_POP_KELVIN.map((k) => '<div data-k="' + k[0] + '" style="background:' + k[1] + '">' + k[0] + 'K</div>').join('') + '</div>';
+    if (c.ct) h += '<div class="kel"' + (kel.length < 6 ? ' style="grid-template-columns:repeat(' + kel.length + ',1fr)"' : '') + '>' + kel.map((k) => '<div data-k="' + k[0] + '" style="background:' + k[1] + '">' + k[0] + 'K</div>').join('') + '</div>';
     if (c.color) h += '<div class="col"' + (c.ct ? '' : ' style="margin-top:0"') + '><div class="wh"><canvas width="326" height="326"></canvas><div class="dot"></div></div>' +
-      '<div class="sw">' + LP_POP_SWATCH.map((x) => '<div data-rgb="' + x + '" style="background:' + x + '"></div>').join('') + '</div></div>';
+      '<div class="sw">' + sw.map((x) => '<div data-rgb="' + x + '" style="background:' + x + '"></div>').join('') + '</div></div>';
     return h;
   }
   _paneHtml() {
@@ -277,7 +301,7 @@ class IsmetLightPopup {
     if (this._tab === 'color') return this._colorHtml(this._id);
     if (this._tab === 'effect') {
       const room = this._lecRoom();
-      const list = ((S[this._id] && S[this._id].attributes.effect_list) || []).filter((x) => x);
+      const el = S[this._id] && S[this._id].attributes.effect_list, list = (Array.isArray(el) ? el : []).filter((x) => x);
       return (room ? '<div class="lecb" data-lec><ha-icon icon="mdi:creation"></ha-icon>' + esc(this._t('lec')) + '</div>' : '') +
         (list.length ? '<div class="fx">' + list.map((x) => '<div data-fx="' + esc(x) + '">' + esc(x) + '</div>').join('') + '</div>' : (room ? '' : '<div class="empty">' + esc(this._t('noFx')) + '</div>'));
     }
@@ -294,16 +318,19 @@ class IsmetLightPopup {
   _bind() {
     const R = this._pan, H = () => this._h;
     R.querySelector('[data-x]').addEventListener('click', () => this.close());
-    R.querySelector('[data-pw]').addEventListener('click', () => this._toggle(this._id));
-    const pws = R.querySelector('[data-pws]'); if (pws) pws.addEventListener('click', () => this._toggle(this._target()));
+    R.querySelector('[data-pw]').addEventListener('click', () => this._power(this._id));
+    const pws = R.querySelector('[data-pws]'); if (pws) pws.addEventListener('click', () => this._power(this._target()));
     Array.prototype.forEach.call(R.querySelectorAll('[data-tab]'), (el) => el.addEventListener('click', () => {
       const k = el.getAttribute('data-tab');
       // tablet panosundaki gibi: Efekt sekmesi, LEC kuruluysa ve ışığın listesi yoksa doğrudan efekt ekranını açar
       if (k === 'effect' && this._lecRoom() && !this._caps(this._id).fx) { this._openLec(); return; }
+      // pencere, sekme değişince küçülüp yer değiştirmesin: en yüksek hali korunur (Renk → Efekt geçişinde sekmeler parmağın altından kaçıyordu)
+      this._keepH = Math.max(this._keepH || 0, this._pan.offsetHeight);
       this._tab = k; this._render();
     }));
     Array.prototype.forEach.call(R.querySelectorAll('[data-seg]'), (el) => el.addEventListener('click', () => { this._seg = +el.getAttribute('data-seg'); this._render(); }));
     Array.prototype.forEach.call(R.querySelectorAll('[data-k]'), (el) => el.addEventListener('click', () => {
+      this._kHold = { k: +el.getAttribute('data-k'), until: Date.now() + 3000 }; this._seen = null; this._sync(); this._resync(3100);   // seçim hemen görünür (v0.33)
       this._call('turn_on', this._target(), { color_temp_kelvin: +el.getAttribute('data-k') });
     }));
     Array.prototype.forEach.call(R.querySelectorAll('[data-rgb]'), (el) => el.addEventListener('click', () => {
@@ -316,24 +343,27 @@ class IsmetLightPopup {
     Array.prototype.forEach.call(R.querySelectorAll('[data-sl]'), (sl) => {
       const id = sl.getAttribute('data-sl');
       if (!this._caps(id).dim) return;
-      let pct = 0, last = 0;
-      const send = () => { last = Date.now(); if (pct <= 0) this._call('turn_off', id, {}); else this._call('turn_on', id, { brightness_pct: pct }); };
-      lpDrag(sl, (p) => {
+      let pct = 0, last = 0, sent = null;
+      // tek dokunuş basışta gönderir; bırakışta aynı değer yeniden gönderilmez (v0.35.1: her dokunuşta iki çağrı gidiyordu)
+      const send = (fin) => { if (fin && sent === pct) return; last = Date.now(); sent = pct; if (pct <= 0) this._call('turn_off', id, {}); else this._call('turn_on', id, { brightness_pct: pct }); };
+      lpDrag(sl, (p, first) => {
+        if (first) sent = null;
         this._dragging = true; sl.classList.add('drag');
         const r = sl.getBoundingClientRect();
         pct = Math.max(0, Math.min(100, Math.round((p.clientX - r.left) / r.width * 100)));
         sl.querySelector('.fill').style.width = pct + '%';
         sl.querySelector('.tx span').textContent = pct ? pct + '%' : this._t('off');
         if (Date.now() - last > 300) send();
-      }, () => { this._dragging = false; this._seen = null; sl.classList.remove('drag'); send(); });
+      }, () => { this._dragging = false; this._seen = null; sl.classList.remove('drag'); sl._settle = { v: pct, until: Date.now() + 3000 }; this._resync(3100); send(true); });
     });
     // renk çemberi
     const wh = R.querySelector('.wh');
     if (wh) {
       this._paintWheel(wh.querySelector('canvas'));
-      let hs = null, last = 0;
-      const send = () => { if (!hs) return; last = Date.now(); this._call('turn_on', this._target(), { hs_color: hs }); };
-      lpDrag(wh, (p) => {
+      let hs = null, last = 0, sent = '';
+      const send = (fin) => { if (!hs || (fin && sent === hs.join(','))) return; last = Date.now(); sent = hs.join(','); this._call('turn_on', this._target(), { hs_color: hs }); };   // bırakışta aynı renk yeniden gönderilmez
+      lpDrag(wh, (p, first) => {
+        if (first) sent = '';
         this._dragging = true;
         const r = wh.getBoundingClientRect(), rad = r.width / 2;
         let x = p.clientX - r.left - rad, y = p.clientY - r.top - rad, d = Math.sqrt(x * x + y * y) / rad;
@@ -341,7 +371,7 @@ class IsmetLightPopup {
         hs = [Math.round((Math.atan2(y, x) * 180 / Math.PI + 360) % 360), Math.round(d * 100)];
         const dot = wh.querySelector('.dot'); dot.style.left = (50 + x / rad * 50) + '%'; dot.style.top = (50 + y / rad * 50) + '%';
         if (Date.now() - last > 220) send();
-      }, () => { this._dragging = false; this._seen = null; setTimeout(send, 120); });
+      }, () => { this._dragging = false; this._seen = null; if (hs) { wh._settle = { hs: hs, until: Date.now() + 3000 }; this._resync(3100); } setTimeout(() => send(true), 120); });
     }
   }
   _paintWheel(cv) {
@@ -354,12 +384,48 @@ class IsmetLightPopup {
     }
     ctx.putImageData(img, 0, 0);
   }
-  _call(svc, id, data) {
-    const d = id.split('.')[0];
-    if (d !== 'light') { this._h.callService('homeassistant', svc === 'turn_off' ? 'turn_off' : 'turn_on', { entity_id: id }); return; }
-    this._h.callService('light', svc, Object.assign({ entity_id: id }, data));
+  // ulaşılamayan cihaza komut gitmez (karolar ve perde penceresi gibi; v0.36)
+  _live(id) { const st = this._h.states[id]; return !!st && st.state !== 'unavailable'; }
+  _twin(id) { return typeof lpTwinOf === 'function' ? lpTwinOf(id) : null; }
+  // güç düğmesi: ulaşılamayan lambada yalnız yedeği varsa entegrasyonun yedekli yolundan (karodaki gibi)
+  _power(id) {
+    if (this._live(id)) { this._toggle(id); return; }
+    if (this._twin(id)) this._h.callService('ismet_home', 'control', { entity_id: id, action: 'toggle' });
   }
-  _toggle(id) { this._h.callService(id.split('.')[0] === 'light' ? 'light' : 'homeassistant', 'toggle', { entity_id: id }); }
+  _call(svc, id, data) {
+    if (!this._live(id)) return;
+    const d = id.split('.')[0];
+    const pr = d !== 'light' ? this._h.callService('homeassistant', svc === 'turn_off' ? 'turn_off' : 'turn_on', { entity_id: id }) : this._h.callService('light', svc, Object.assign({ entity_id: id }, data));
+    // komut reddedildiyse (cihaz cevap vermedi, HA hata döndü) bırakılan değer tutulmaz: kaydırıcı, beyaz tonu ve renk noktası hemen gerçeğe döner
+    if (pr && pr.catch) pr.catch(() => {
+      if (this._closed) return;
+      this._kHold = null;
+      Array.prototype.forEach.call(this._pan.querySelectorAll('[data-sl], .wh'), (el) => { el._settle = null; });
+      if (!this._dragging) { this._seen = null; this._sync(); }
+    });
+  }
+  // tutulan değerin süresi dolunca yeniden çizilir: ışık o arada hiç durum bildirmediyse (ya da başka bir değer bildirdiyse) gerçeğe döner
+  _resync(ms) { setTimeout(() => { if (!this._closed && !this._dragging) { this._seen = null; this._sync(); } }, ms); }
+  _toggle(id) {
+    // beklenen durum hemen gösterilir, Home Assistant'ın cevabı gelince (ya da 5 sn sonra) gerçeğine döner (v0.33; düğme cevap gelene kadar hiç kıpırdamıyordu)
+    // cevap beklenirken yeniden dokunulursa beklenen durumun tersi istenir (gerçek durum henüz eski); komut açık aç / kapat (v0.36)
+    const st = this._h.states[id], dom = id.split('.')[0] === 'light' ? 'light' : 'homeassistant';
+    let svc = 'toggle';
+    if (st && (st.state === 'on' || st.state === 'off')) {
+      const cur = this._eff(id), on = !(cur && cur.state === 'on');
+      (this._opt || (this._opt = {}))[id] = { on: on, from: st.state, until: Date.now() + 5000 }; this._seen = null; this._sync();
+      svc = on ? 'turn_on' : 'turn_off';
+    }
+    const pr = this._h.callService(dom, svc, { entity_id: id });
+    if (pr && pr.catch) pr.catch(() => { if (this._opt) delete this._opt[id]; this._seen = null; if (!this._closed) this._sync(); });
+  }
+  // çizimde kullanılacak durum: cevap beklenirken beklenen aç / kapat
+  _eff(id) {
+    const st = this._h.states[id], o = this._opt && this._opt[id];
+    if (!o) return st;
+    if (!st || st.state !== o.from || Date.now() > o.until) { delete this._opt[id]; return st; }
+    return Object.assign({}, st, { state: o.on ? 'on' : 'off' });
+  }
   _openLec() {
     const room = this._lecRoom();
     this.close();
@@ -376,30 +442,47 @@ class IsmetLightPopup {
     const seen = ids.map((i) => S[i]), L = this._seen;
     if (onlyIfChanged && L && L.length === seen.length && seen.every((x, i) => x === L[i])) return;
     this._seen = seen;
+    // ulaşılamıyor: pencere soluk, düğmeler kapalı; lamba dönünce kendiliğinden açılır (pencere açıkken düşerse kilitlenir)
+    const na = !this._live(this._id);
+    R.classList.toggle('lpna', na); R.classList.toggle('lptw', na && !!this._twin(this._id));
+    const nn = R.querySelector('[data-na]'); if (nn) nn.textContent = na ? this._t('unav') : '';
+    // sekmeler cihazın özelliklerinden: değiştiyse (ör. lamba renk özellikleriyle geri döndü) pencere yeniden kurulur
+    if (this._tabK !== undefined && this._tabs().join() !== this._tabK) { this._render(); return; }
     Array.prototype.forEach.call(R.querySelectorAll('[data-sl]'), (sl) => {
-      const st = S[sl.getAttribute('data-sl')];
+      const st = this._eff(sl.getAttribute('data-sl'));
       const on = !!st && st.state === 'on', a = (st && st.attributes) || {};
-      const pct = on ? (typeof a.brightness === 'number' ? Math.max(1, Math.round(a.brightness / 2.55)) : 100) : 0;
+      let pct = on ? (typeof a.brightness === 'number' ? Math.max(1, Math.round(a.brightness / 2.55)) : 100) : 0;
+      // bırakılan değer, ışığın yeni durumu gelene kadar tutulur: HA yavaşken dolgu ara değerlere geri zıplıyordu (v0.33)
+      if (sl._settle) { if (Date.now() < sl._settle.until && Math.abs(sl._settle.v - pct) > 1) pct = sl._settle.v; else sl._settle = null; }
       const rgb = on && a.rgb_color && (a.rgb_color[0] + a.rgb_color[1] + a.rgb_color[2]) > 12 ? 'rgb(' + a.rgb_color.join(',') + ')' : '';
       sl.classList.toggle('on', on);
       if (rgb) sl.style.setProperty('--lc', rgb); else sl.style.removeProperty('--lc');
       sl.querySelector('.fill').style.width = pct + '%';
       sl.querySelector('.tx span').textContent = !st || st.state === 'unavailable' ? this._t('unav') : (on ? (this._caps(sl.getAttribute('data-sl')).dim ? pct + '%' : this._t('on')) : this._t('off'));
     });
-    const pw = R.querySelector('[data-pw]'), st = S[this._id];
+    const pw = R.querySelector('[data-pw]'), st = this._eff(this._id);
     if (pw) pw.classList.toggle('on', !!st && st.state === 'on');
-    const pws = R.querySelector('[data-pws]'), ts = S[this._target()];
+    const pws = R.querySelector('[data-pws]'), ts = this._eff(this._target());
     if (pws) pws.classList.toggle('on', !!ts && ts.state === 'on');
     Array.prototype.forEach.call(R.querySelectorAll('ha-state-icon'), (el) => { el.hass = this._h; el.stateObj = st; });
     // seçili renk: çemberdeki nokta, kelvin düğmesi, efekt
     const tgt = S[this._target()], ta = (tgt && tgt.attributes) || {};
     const dot = R.querySelector('.wh .dot');
-    if (dot && ta.hs_color && tgt.state === 'on') {
+    const whS = dot && dot.parentNode._settle;   // bırakılan renk gelene kadar nokta yerinde kalır
+    const whHold = !!whS && Date.now() < whS.until && !!ta.hs_color && (Math.min(Math.abs(ta.hs_color[0] - whS.hs[0]), 360 - Math.abs(ta.hs_color[0] - whS.hs[0])) > 4 || Math.abs(ta.hs_color[1] - whS.hs[1]) > 4);
+    if (whS && !whHold) dot.parentNode._settle = null;
+    if (dot && ta.hs_color && tgt.state === 'on' && !whHold) {
       const a = ta.hs_color[0] * Math.PI / 180, r = ta.hs_color[1] / 100;
       dot.style.left = (50 + Math.cos(a) * r * 50) + '%'; dot.style.top = (50 + Math.sin(a) * r * 50) + '%';
     }
-    Array.prototype.forEach.call(R.querySelectorAll('[data-k]'), (el) => {
-      el.classList.toggle('on', !!tgt && tgt.state === 'on' && ta.color_mode === 'color_temp' && Math.abs((ta.color_temp_kelvin || 0) - +el.getAttribute('data-k')) < 120);
+    const kReal = !!tgt && tgt.state === 'on' && ta.color_mode === 'color_temp' ? (ta.color_temp_kelvin || 0) : 0;
+    // ışığın değerine en yakın düğme (120 K içinde); özel tonlar birbirine yakınsa (ör. 2700 / 2750 / 2800) yalnız biri seçili görünür
+    const kEls = R.querySelectorAll('[data-k]');
+    let kNear = 0; Array.prototype.forEach.call(kEls, (el) => { const k = +el.getAttribute('data-k'); if (kReal > 0 && Math.abs(kReal - k) < 120 && (!kNear || Math.abs(kReal - k) < Math.abs(kReal - kNear))) kNear = k; });
+    let kH = this._kHold;   // dokunulan beyaz tonu, ışık onu bildirene kadar seçili kalır
+    if (kH && (Date.now() > kH.until || kNear === kH.k)) kH = this._kHold = null;
+    Array.prototype.forEach.call(kEls, (el) => {
+      el.classList.toggle('on', +el.getAttribute('data-k') === (kH ? kH.k : kNear));
     });
     const ef = st && st.state === 'on' ? String(st.attributes.effect || '') : '';
     Array.prototype.forEach.call(R.querySelectorAll('[data-fx]'), (el) => el.classList.toggle('on', !!ef && el.getAttribute('data-fx') === ef));

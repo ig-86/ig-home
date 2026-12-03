@@ -44,7 +44,7 @@ function lhdDemoHome(lang) {
   add('vacuum.robot', 'docked', { friendly_name: T('Robot Süpürge', 'Robot Vacuum'), battery_level: 100, fan_speed: 'standard', fan_speed_list: ['quiet', 'standard', 'turbo'] }, 'salon');
   add('vacuum.ust_kat', 'cleaning', { friendly_name: T('Üst Kat Süpürge', 'Upstairs Vacuum'), battery_level: 64 }, 'yatak');
   add('media_player.salon_tv', 'playing', { friendly_name: T('Salon TV', 'Living Room TV'), media_title: T('Belgesel', 'Documentary'), volume_level: 0.3 }, 'salon');
-  add('media_player.mutfak_hoparlor', 'paused', { friendly_name: T('Mutfak Hoparlör', 'Kitchen Speaker'), media_title: 'Jazz', media_artist: 'Lemur' }, 'mutfak');
+  add('media_player.mutfak_hoparlor', 'paused', { friendly_name: T('Mutfak Hoparlör', 'Kitchen Speaker'), media_title: 'Jazz', media_artist: 'Miles Davis' }, 'mutfak');
   const SC = (id, tn, en, icon, aid) => add(id, 'off', { friendly_name: T(tn, en), icon: icon }, aid);
   SC('scene.gunaydin', 'Günaydın', 'Good Morning', 'lhd:scene-sunset');
   SC('scene.sinema', 'Sinema', 'Movie Night', 'lhd:room-cinema');
@@ -65,6 +65,7 @@ function lhdDemoHass(base, home, onChange) {
   const set = (id, st, a) => { const o = S[id]; if (!o) return; S[id] = Object.assign({}, o, { state: st, attributes: Object.assign({}, o.attributes, a || {}), last_updated: new Date().toISOString() }); };
   const h = {
     states: S, entities: home.entities, devices: {}, areas: home.areas, floors: {}, services: {},
+    lhdEnDemo: true,   // enerji kartları örnek veriyle (src/energy.js lpEnDemo)
     language: base.language, locale: base.locale, themes: base.themes, selectedLanguage: base.selectedLanguage, user: base.user,
     config: Object.assign({}, base.config, { components: [] }),
     callWS: () => Promise.resolve(null),
@@ -74,7 +75,13 @@ function lhdDemoHass(base, home, onChange) {
       [].concat((data && data.entity_id) || []).forEach((id) => {
         const o = S[id]; if (!o) return;
         const d = id.split('.')[0], on = o.state !== 'off' && o.state !== 'docked';
-        if (svc === 'toggle') set(id, d === 'light' || d === 'switch' ? (on ? 'off' : 'on') : o.state, on ? {} : { brightness: 204 });
+        if (d === 'cover') {   // perde: konum hemen yeni değere geçer
+          const cp = typeof o.attributes.current_position === 'number' ? o.attributes.current_position : (o.state === 'closed' ? 0 : 100);
+          const np = svc === 'open_cover' ? 100 : svc === 'close_cover' ? 0 : svc === 'set_cover_position' ? data.position : svc === 'toggle' ? (cp > 0 ? 0 : 100) : cp;
+          const tp = svc === 'open_cover_tilt' ? 100 : svc === 'close_cover_tilt' ? 0 : svc === 'set_cover_tilt_position' ? data.tilt_position : o.attributes.current_tilt_position;
+          set(id, np > 0 ? 'open' : 'closed', typeof tp === 'number' ? { current_position: np, current_tilt_position: tp } : { current_position: np });
+        }
+        else if (svc === 'toggle') set(id, d === 'light' || d === 'switch' ? (on ? 'off' : 'on') : o.state, on ? {} : { brightness: 204 });
         else if (svc === 'turn_on' && d === 'light') set(id, 'on', Object.assign({ brightness: (o.attributes.brightness || 204) }, data.brightness_pct ? { brightness: Math.round(data.brightness_pct * 2.55) } : {}, data.rgb_color ? { rgb_color: data.rgb_color, color_mode: 'hs' } : {}, data.effect ? { effect: data.effect } : {}));
         else if (svc === 'turn_off') set(id, 'off');
         else if (svc === 'turn_on' && d === 'climate') set(id, (o.attributes.hvac_modes || ['heat'])[1] || 'heat');

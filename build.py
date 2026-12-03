@@ -4,6 +4,23 @@ import json, pathlib, re
 root = pathlib.Path(__file__).parent
 src = root / "src"
 
+# ---- paket kaynakla aynı mı (v0.32) ----
+# Derleme sonunda kaynakların özeti src/build.stamp'a yazılır. "python build.py --check" hiçbir şey yazmadan özeti yeniden
+# hesaplar; kaynak değişip paket yeniden derlenmediyse 3 ile çıkar (push.bat göndermeden önce bunu çalıştırır).
+# Satır sonları sayılmaz: Windows'ta da aynı özet çıkar. Paketin kendisi yalnız Linux'ta derlenir (satır sonları).
+import hashlib, sys
+STAMP = src / "build.stamp"
+def _stamp():
+    h = hashlib.sha256()
+    files = sorted(p for p in src.iterdir() if p.is_file() and p.name != STAMP.name) + [root / "library/picks.json", root / "custom_components/ismet_home/manifest.json"]
+    for p in files:
+        h.update(p.name.encode("utf-8")); h.update(b"\0"); h.update(p.read_bytes().replace(b"\r\n", b"\n")); h.update(b"\0")
+    return h.hexdigest()
+if "--check" in sys.argv:
+    _ok = STAMP.exists() and STAMP.read_text(encoding="utf-8").strip() == _stamp()
+    print("Paket guncel." if _ok else "PAKET GUNCEL DEGIL: kaynak degisti ama build.py calistirilmadi.")
+    raise SystemExit(0 if _ok else 3)   # 3: güncel değil (1 = Python hatası olabilir)
+
 # ---- renkli simgeler ----
 # Lemur ailesinin bütün renkli simgelerinin ana kopyası ../lemur-icons klasöründe (geliştirici bilgisayarında, git'e girmez).
 # Klasör varsa oradaki dosyalar depodaki kopyaların yerine konur; yoksa depodaki son kopyalarla derlenir.
@@ -13,6 +30,7 @@ src = root / "src"
 import gzip
 ICONS = root.parent / "lemur-icons"
 FE = root / "custom_components/ismet_home/frontend"
+ICON_HASH = {}
 for master_name, repo_name in (("mdi.json", "mdi-color.json"), ("efektler.json", "lec-icons.json")):
     repo_file = FE / repo_name
     cur = json.loads(repo_file.read_text(encoding="utf-8")) if repo_file.exists() else {}
@@ -32,6 +50,7 @@ for master_name, repo_name in (("mdi.json", "mdi-color.json"), ("efektler.json",
     gz = repo_file.with_name(repo_name + ".gz")
     if not gz.exists() or gzip.decompress(gz.read_bytes()).decode("utf-8") != data:
         gz.write_bytes(gzip.compress(data.encode("utf-8"), 9, mtime=0))
+    ICON_HASH[repo_name] = hashlib.sha256(data.encode("utf-8")).hexdigest()[:10]   # adres ve tarayıcı önbelleği buna bağlı (v0.33)
 
 version = json.loads((root / "custom_components/ismet_home/manifest.json").read_text())["version"]
 # Yenilikler penceresi yalnız ilk kayıt paketin sürümüyle aynıysa çıkar (2026-11-04: 0.17.6'da kalmıştı)
@@ -43,13 +62,74 @@ def load_css(name):
     return "\n".join(l.strip() for l in c.splitlines() if l.strip())
 css = load_css("base.css")
 admin_css = load_css("admin.css")
-parts = [(src / f).read_text(encoding="utf-8") for f in ("i18n.js", "safe.js", "changes.js", "store.js", "autodash.js", "mdic.js", "lec.js", "defaults.js", "demohome.js", "scale.js", "strategy.js", "tpl.js", "panel-card.js", "lightpop.js", "cardpop.js", "autocard.js", "pet.js", "yaml.js", "help.js", "admin.js")]
+# Rehber (src/guide.json): pakete veri olarak girer, GitHub için docs/REHBER.md ve docs/GUIDE.md buradan yazılır.
+# Görseller docs/guide/<dil>/<id>.webp; panel bunları sürümün GitHub etiketinden yükler (kurulum dosyasına girmez, .gitattributes).
+guide = json.loads((src / "guide.json").read_text(encoding="utf-8"))
+guide.pop("_note", None)
+for _st in guide["steps"]:
+    for _l in ("tr", "en"):
+        if not (isinstance(_st.get(_l), list) and len(_st[_l]) >= 2):
+            raise SystemExit("guide.json: '" + _st.get("id", "?") + "' adımında " + _l + " metni eksik")
+# panelin yazıları (src/admin.js'teki tr / en sözlüğü): rehberdeki seçenek adları buradan; anahtar yoksa derleme durur
+_adm = (src / "admin.js").read_text(encoding="utf-8")
+def _dict(block):
+    return {m.group(1): m.group(2).replace("\\'", "'") for m in re.finditer(r"(\w+): '((?:[^'\\]|\\.)*)'", block)}
+UI = {"tr": _dict(_adm[_adm.index("  tr: {"):_adm.index("  en: {")]), "en": _dict(_adm[_adm.index("  en: {"):_adm.index("\n};", _adm.index("  en: {"))])}
+for _st in guide["steps"]:
+    for _o in _st.get("opts", []):
+        for _k in ([_o["k"]] if _o.get("k") else []) + [x for x in _o.get("v", []) if not x.startswith("=")]:
+            for _l in ("tr", "en"):
+                if _k not in UI[_l]:
+                    raise SystemExit("guide.json: '" + _st["id"] + "' seçeneğinde '" + _k + "' panelin " + _l + " yazılarında yok")
+def guide_md(lang):
+    other = {"tr": ("GUIDE.md", "English"), "en": ("REHBER.md", "Türkçe")}[lang]
+    title = {"tr": "İsmet Home rehberi", "en": "İsmet Home guide"}[lang]
+    intro = {"tr": "Panonun yapabildiği her şey, sırayla. Aynı rehber yönetim panelinde **⋯ → Rehber**'de de var.",
+             "en": "Everything the dashboard can do, in order. The same guide is in the admin panel under **⋯ → Guide**."}[lang]
+    out = ["# " + title, "", intro + " [" + other[1] + "](" + other[0] + ")", ""]
+    last = None
+    for i, st in enumerate(guide["steps"], 1):
+        if st["group"] != last:
+            last = st["group"]; out += ["## " + guide["groups"][last][lang], ""]
+        T = st[lang]
+        out += ["### " + str(i) + ". " + T[0], ""]
+        if (root / "docs/guide" / lang / (st["id"] + ".webp")).exists():
+            out += ["![" + T[0] + "](guide/" + lang + "/" + st["id"] + ".webp)", ""]
+        for p in T[1:]:
+            out += [p, ""]
+        if st.get("opts"):
+            out += ["**" + {"tr": "Seçenekler", "en": "Options"}[lang] + "**", ""]
+            for o in st["opts"]:
+                lab = UI[lang][o["k"]] if o.get("k") else o["l"][lang]
+                vals = [(x[1:].split("|")[0 if lang == "tr" else -1]) if x.startswith("=") else UI[lang][x] for x in o.get("v", [])]
+                out += ["- **" + lab + "**" + (" (" + " · ".join(vals) + ")" if vals else "") + ": " + o[lang]]
+            out += [""]
+    return "\n".join(out).rstrip() + "\n"
+for _l, _n in (("tr", "REHBER.md"), ("en", "GUIDE.md")):
+    _p = root / "docs" / _n
+    _md = guide_md(_l)
+    if not _p.exists() or _p.read_text(encoding="utf-8") != _md:
+        _p.write_text(_md, encoding="utf-8")
+# Önerilen ürünler (library/picks.json): pakete ilk kopya olarak girer; panel GitHub'daki main kopyasını 6 saatte bir okur
+picks = json.loads((root / "library/picks.json").read_text(encoding="utf-8"))
+picks.pop("_note", None)
+if picks.get("v") != 1 or not isinstance(picks.get("items"), list):
+    raise SystemExit("library/picks.json: v=1 ve items listesi olmalı")
+for _it in picks["items"]:
+    for _k in ("id", "cat", "name"):
+        if not _it.get(_k):
+            raise SystemExit("library/picks.json: bir üründe '" + _k + "' yok")
+    for _u in (_it.get("buy") or {}).values():
+        if not str(_u).startswith("https://"):
+            raise SystemExit("library/picks.json: '" + _it["id"] + "' linki https değil")
+parts = ["const LHD_GUIDE = " + json.dumps(guide, ensure_ascii=False) + ";", "const LHD_PICKS = " + json.dumps(picks, ensure_ascii=False) + ";"] + [(src / f).read_text(encoding="utf-8") for f in ("i18n.js", "safe.js", "changes.js", "store.js", "autodash.js", "mdic.js", "lec.js", "defaults.js", "demohome.js", "scale.js", "strategy.js", "tpl.js", "panel-card.js", "lightpop.js", "coverpop.js", "cardpop.js", "autocard.js", "pet.js", "energy.js", "enlooks.js", "enplus.js", "enrep.js", "cycle.js", "yaml.js", "help.js", "thumbs.js", "picks.js", "admin.js")]
 errlog = (src / "errlog.js").read_text(encoding="utf-8")
 out = f"""/*! İsmet Home v{version} | GPL-3.0 */
 (() => {{
 {errlog}
 if (customElements.get('ismet-home-card')) return;
 const PANEL_VERSION = '{version}';
+const LP_ICON_HASH = '{ICON_HASH["mdi-color.json"]}', LP_LECI_HASH = '{ICON_HASH["lec-icons.json"]}';
 const CSS = {json.dumps(css, ensure_ascii=False)};
 const ADMIN_CSS = {json.dumps(admin_css, ensure_ascii=False)};
 {chr(10).join(parts)}
@@ -101,3 +181,4 @@ ldst = root / "custom_components/ismet_home/frontend/ismet-home-loader.js"
 if not ldst.exists() or ldst.read_text(encoding="utf-8") != loader:
     ldst.write_text(loader, encoding="utf-8")
 print(ldst, len(loader.encode()))
+STAMP.write_bytes((_stamp() + "\n").encode("utf-8"))

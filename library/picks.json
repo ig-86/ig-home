@@ -1,0 +1,1607 @@
+{
+ "v": 1,
+ "updated": "2026-11-10",
+ "_note": "Önerilen ürünler (yönetim paneli → Önerilen ürünler). Pano bu dosyayı GitHub'dan 6 saatte bir okur; pakettekinden yeniyse onu kullanır. buy: mağaza linkleri (lemur.run kısa linkleri), img: docs/picks/<img>.webp (isteğe bağlı). energy: lut (ölçüm tablosu hazır), self (gücünü kendisi ölçer), wait (ölçülüyor), none (gerekmez). pool: ürünün ortak havuzdaki model anahtarı (marka|model, küçük harf, yalnız harf ve rakam); havuzda bu model varsa energy ne yazarsa yazsın 'ölçüm hazır' görünür.",
+ "items": [
+  {
+   "id": "govee-tree-lamp",
+   "cat": "light",
+   "icon": "mdi:floor-lamp-torchiere-variant",
+   "name": "Govee Tree Floor Lamp",
+   "kind": {
+    "tr": "Köşe lambası",
+    "en": "Floor lamp"
+   },
+   "what": {
+    "tr": "Üç başlı ayaklı lamba; her başlık ayrı renk, efektleri panelden seçilir.",
+    "en": "Floor lamp with three heads; each head its own colour, effects picked on the dashboard."
+   },
+   "proto": [
+    "Wi-Fi",
+    "LAN",
+    "Matter"
+   ],
+   "energy": "wait",
+   "buy": {
+    "hb": "https://lemur.run/goveetreelamphb",
+    "amz": "https://lemur.run/goveetreelampamz"
+   },
+   "img": "govee-tree-lamp"
+  },
+  {
+   "id": "govee-strip-s",
+   "cat": "light",
+   "icon": "mdi:led-strip-variant",
+   "name": "Govee Strip Light S",
+   "kind": {
+    "tr": "LED şerit",
+    "en": "LED strip"
+   },
+   "what": {
+    "tr": "Dolap, raf ya da TV arkası için renkli şerit; kesilebilir.",
+    "en": "Colour strip for cabinets, shelves or behind a TV; can be cut."
+   },
+   "proto": [
+    "Wi-Fi",
+    "LAN",
+    "Bluetooth",
+    "Matter"
+   ],
+   "energy": "wait",
+   "buy": {
+    "hb": "https://lemur.run/goveestripshb",
+    "amz": "https://lemur.run/goveestripsamz"
+   },
+   "img": "govee-strip-s"
+  },
+  {
+   "id": "govee-flow-plus",
+   "cat": "light",
+   "icon": "mdi:lightbulb-variant-outline",
+   "name": "Govee Flow Plus",
+   "kind": {
+    "tr": "Işık çubukları",
+    "en": "Light bars"
+   },
+   "what": {
+    "tr": "Monitör ya da TV yanına iki ışık çubuğu; renkli, oyunla ve müzikle oynar.",
+    "en": "Two light bars beside a monitor or TV; colourful, react to games and music."
+   },
+   "proto": [
+    "Wi-Fi",
+    "LAN",
+    "Bluetooth",
+    "Matter"
+   ],
+   "energy": "lut",
+   "buy": {
+    "hb": "https://lemur.run/goveeflowplushb",
+    "amz": "https://lemur.run/goveeflowplusamz"
+   },
+   "img": "govee-flow-plus",
+   "pool": "govee|h6056"
+  },
+  {
+   "id": "govee-sync-box",
+   "cat": "light",
+   "icon": "mdi:television-ambient-light",
+   "name": "Govee AI Sync Box 2",
+   "kind": {
+    "tr": "TV arkası ışık",
+    "en": "TV backlight"
+   },
+   "what": {
+    "tr": "TV görüntüsünü okuyup arkadaki ışıkları renklere uydurur.",
+    "en": "Reads the TV picture and matches the lights behind it."
+   },
+   "proto": [
+    "Wi-Fi",
+    "LAN",
+    "Bluetooth",
+    "Matter"
+   ],
+   "energy": "wait",
+   "buy": {
+    "hb": "https://lemur.run/goveesyncboxhb",
+    "amz": "https://lemur.run/goveesyncboxamz"
+   },
+   "img": "govee-sync-box"
+  },
+  {
+   "id": "govee-outdoor-wall",
+   "cat": "light",
+   "icon": "mdi:wall-sconce-round-variant",
+   "name": "Govee Outdoor Wall Light",
+   "kind": {
+    "tr": "Dış mekân aplik",
+    "en": "Outdoor wall light"
+   },
+   "what": {
+    "tr": "Bahçe, balkon ya da kapı yanı için renkli duvar lambası.",
+    "en": "Colour wall light for a garden, balcony or door."
+   },
+   "proto": [
+    "Wi-Fi",
+    "LAN",
+    "Bluetooth"
+   ],
+   "energy": "lut",
+   "buy": {
+    "hb": "https://lemur.run/goveeoutdoorwallhb",
+    "amz": "https://lemur.run/goveeoutdoorwallamz"
+   },
+   "img": "govee-outdoor-wall",
+   "pool": "govee|h7078"
+  },
+  {
+   "id": "govee-kare-tavan",
+   "cat": "light",
+   "icon": "mdi:ceiling-light",
+   "name": "Govee Square Ceiling Light",
+   "kind": {
+    "tr": "Tavan lambası",
+    "en": "Ceiling light"
+   },
+   "what": {
+    "tr": "Kare tavan lambası; beyazı ayarlanır, kenarı renkli efekt yapar.",
+    "en": "Square ceiling light; adjustable white, colour effects on the edge."
+   },
+   "proto": [
+    "Wi-Fi",
+    "LAN",
+    "Bluetooth",
+    "Matter"
+   ],
+   "energy": "wait",
+   "buy": {
+    "hb": "https://lemur.run/goveekaretavanhb",
+    "amz": "https://lemur.run/goveekaretavanamz"
+   },
+   "img": "govee-kare-tavan"
+  },
+  {
+   "id": "govee-yuvarlak-tavan",
+   "cat": "light",
+   "icon": "mdi:ceiling-light-outline",
+   "name": "Govee Round Ceiling Light",
+   "kind": {
+    "tr": "Tavan lambası",
+    "en": "Ceiling light"
+   },
+   "what": {
+    "tr": "Yuvarlak tavan lambası; oda ışığı ve renkli efekt bir arada.",
+    "en": "Round ceiling light; room light and colour effects in one."
+   },
+   "proto": [
+    "Wi-Fi",
+    "LAN",
+    "Bluetooth",
+    "Matter"
+   ],
+   "energy": "wait",
+   "buy": {
+    "hb": "https://lemur.run/goveeyuvarlaktavanhb",
+    "amz": "https://lemur.run/goveeyuvarlaktavanamz"
+   },
+   "img": "govee-yuvarlak-tavan"
+  },
+  {
+   "id": "govee-masa-lambasi",
+   "cat": "light",
+   "icon": "mdi:desk-lamp",
+   "name": "Govee Table Lamp Classic",
+   "kind": {
+    "tr": "Masa lambası",
+    "en": "Table lamp"
+   },
+   "what": {
+    "tr": "Şarjlı, kablosuz masa lambası; istediğin yere taşınır.",
+    "en": "Rechargeable cordless table lamp; goes anywhere."
+   },
+   "proto": [
+    "Wi-Fi",
+    "Bluetooth",
+    "Matter"
+   ],
+   "energy": "wait",
+   "buy": {
+    "hb": "https://lemur.run/goveemasalambasihb",
+    "amz": "https://lemur.run/goveemasalambasiamz"
+   },
+   "img": "govee-masa-lambasi"
+  },
+  {
+   "id": "govee-lyra-pro",
+   "cat": "light",
+   "icon": "mdi:floor-lamp",
+   "name": "Govee Lyra Pro",
+   "kind": {
+    "tr": "Köşe lambası",
+    "en": "Corner lamp"
+   },
+   "what": {
+    "tr": "Köşeye dik duran renkli ışık; çok parlak, efektleri bol.",
+    "en": "Upright colour light for a corner; very bright, many effects."
+   },
+   "proto": [
+    "Wi-Fi",
+    "LAN",
+    "Bluetooth",
+    "Matter"
+   ],
+   "energy": "lut",
+   "buy": {
+    "hb": "https://lemur.run/goveelyraprohb",
+    "amz": "https://lemur.run/goveelyraproamz"
+   },
+   "img": "govee-lyra-pro",
+   "pool": "govee|h6079"
+  },
+  {
+   "id": "hue-play",
+   "cat": "light",
+   "icon": "mdi:television-ambient-light",
+   "name": "Philips Hue Play",
+   "kind": {
+    "tr": "Ortam ışığı",
+    "en": "Ambient light"
+   },
+   "what": {
+    "tr": "TV ya da monitör arkasına dolaylı ışık; köprüyle çok kararlı.",
+    "en": "Indirect light behind a TV or monitor; very stable with the bridge."
+   },
+   "proto": [
+    "Zigbee",
+    "Bluetooth"
+   ],
+   "energy": "lut",
+   "buy": {
+    "hb": "https://lemur.run/hueplayhb",
+    "amz": "https://lemur.run/hueplayamz"
+   },
+   "img": "hue-play",
+   "pool": "signifynetherlandsbv|440400982842"
+  },
+  {
+   "id": "hue-gradient-strip",
+   "cat": "light",
+   "icon": "mdi:led-strip-variant",
+   "name": "Philips Hue Play Gradient Lightstrip",
+   "kind": {
+    "tr": "TV şeridi",
+    "en": "TV strip"
+   },
+   "what": {
+    "tr": "TV'nin arkasına çok renkli şerit; Sync ile görüntüye uyar.",
+    "en": "Multicolour strip behind a TV; follows the picture with Sync."
+   },
+   "proto": [
+    "Zigbee"
+   ],
+   "energy": "wait",
+   "buy": {
+    "hb": "https://lemur.run/git.php?k=q6t&m=136&a=akilliev",
+    "amz": "https://lemur.run/huegradientstripamz"
+   },
+   "img": "hue-gradient-strip"
+  },
+  {
+   "id": "hue-outdoor-strip",
+   "cat": "light",
+   "icon": "mdi:led-strip",
+   "name": "Philips Hue Outdoor Lightstrip",
+   "kind": {
+    "tr": "Dış mekân şerit",
+    "en": "Outdoor strip"
+   },
+   "what": {
+    "tr": "Dış mekâna dayanıklı 5 m renkli şerit.",
+    "en": "5 m colour strip made for outdoors."
+   },
+   "proto": [
+    "Zigbee"
+   ],
+   "energy": "wait",
+   "buy": {
+    "hb": "https://lemur.run/hueoutdoorstriphb",
+    "amz": "https://lemur.run/hueoutdoorstripamz"
+   },
+   "img": "hue-outdoor-strip"
+  },
+  {
+   "id": "hue-signe",
+   "cat": "light",
+   "icon": "mdi:floor-lamp-outline",
+   "name": "Philips Hue Gradient Signe",
+   "kind": {
+    "tr": "Köşe lambası",
+    "en": "Floor lamp"
+   },
+   "what": {
+    "tr": "İnce, uzun ayaklı lamba; duvara renk geçişli ışık verir.",
+    "en": "Slim floor lamp that washes the wall in blended colours."
+   },
+   "proto": [
+    "Zigbee",
+    "Bluetooth"
+   ],
+   "energy": "wait",
+   "buy": {
+    "hb": "https://lemur.run/huesignehb",
+    "amz": "https://lemur.run/huesigneamz"
+   },
+   "img": "hue-signe"
+  },
+  {
+   "id": "hue-bridge",
+   "cat": "hub",
+   "icon": "mdi:router-wireless",
+   "name": "Philips Hue Bridge",
+   "kind": {
+    "tr": "Köprü",
+    "en": "Bridge"
+   },
+   "what": {
+    "tr": "Hue ışıklarının köprüsü; Home Assistant'a yerel bağlanır.",
+    "en": "Bridge for Hue lights; connects to Home Assistant locally."
+   },
+   "proto": [
+    "Zigbee",
+    "Ethernet"
+   ],
+   "energy": "none",
+   "buy": {
+    "hb": "https://lemur.run/huebridgehb",
+    "amz": "https://lemur.run/huebridgeamz"
+   },
+   "img": "hue-bridge"
+  },
+  {
+   "id": "aqara-t1m",
+   "cat": "light",
+   "icon": "mdi:ceiling-light",
+   "name": "Aqara Ceiling Light T1M",
+   "kind": {
+    "tr": "Tavan lambası",
+    "en": "Ceiling light"
+   },
+   "what": {
+    "tr": "Hem tavan ışığı hem renkli halka; Zigbee ile çalışır.",
+    "en": "Ceiling light with a colour ring; works over Zigbee."
+   },
+   "proto": [
+    "Zigbee",
+    "Matter"
+   ],
+   "energy": "wait",
+   "buy": {
+    "hb": "https://lemur.run/aqarat1mhb",
+    "amz": "https://lemur.run/aqarat1mamz"
+   },
+   "img": "aqara-t1m"
+  },
+  {
+   "id": "sonoff-s60",
+   "cat": "plug",
+   "icon": "mdi:power-socket-de",
+   "name": "Sonoff S60 akıllı priz",
+   "kind": {
+    "tr": "Priz ve ölçüm",
+    "en": "Plug and metering"
+   },
+   "what": {
+    "tr": "PC, TV ve beyaz eşya gibi büyük yükleri ölçer. 2,5 W altını okumaz.",
+    "en": "Measures big loads like a PC, TV or appliances. Cannot read under 2.5 W."
+   },
+   "proto": [
+    "Wi-Fi",
+    "LAN"
+   ],
+   "energy": "self",
+   "buy": {
+    "hb": "https://lemur.run/sonoffs60hb",
+    "amz": "https://lemur.run/sonoffs60amz"
+   },
+   "img": "sonoff-s60"
+  },
+  {
+   "id": "shelly-1pm-mini",
+   "cat": "plug",
+   "icon": "mdi:electric-switch",
+   "name": "Shelly 1PM Mini",
+   "kind": {
+    "tr": "Röle ve ölçüm",
+    "en": "Relay and metering"
+   },
+   "what": {
+    "tr": "Duvar arkasına sığan röle; bağlı hattın gücünü de ölçer.",
+    "en": "Relay that fits behind a switch; also measures the line's power."
+   },
+   "proto": [
+    "Wi-Fi",
+    "Bluetooth",
+    "Local"
+   ],
+   "energy": "self",
+   "buy": {
+    "hb": "https://lemur.run/shelly1pmminihb",
+    "amz": "https://lemur.run/shelly1pmminiamz"
+   },
+   "img": "shelly-1pm-mini"
+  },
+  {
+   "id": "shelly-rgbw",
+   "cat": "light",
+   "icon": "mdi:led-strip-variant",
+   "name": "Shelly Plus RGBW PM",
+   "kind": {
+    "tr": "LED sürücü",
+    "en": "LED driver"
+   },
+   "what": {
+    "tr": "Sıradan 12–24 V şeritleri akıllı yapar; gücünü de ölçer.",
+    "en": "Makes plain 12–24 V strips smart; measures their power too."
+   },
+   "proto": [
+    "Wi-Fi",
+    "Bluetooth",
+    "Local"
+   ],
+   "energy": "self",
+   "buy": {
+    "hb": "https://lemur.run/shellyrgbwhb",
+    "amz": "https://lemur.run/shellyrgbwamz"
+   },
+   "img": "shelly-rgbw"
+  },
+  {
+   "id": "sonoff-mini-d",
+   "cat": "plug",
+   "icon": "mdi:electric-switch",
+   "name": "Sonoff MINI-D",
+   "kind": {
+    "tr": "Kuru kontak röle",
+    "en": "Dry-contact relay"
+   },
+   "what": {
+    "tr": "Kombi gibi cihazları kuru kontakla açıp kapatır.",
+    "en": "Switches devices like a boiler with a dry contact."
+   },
+   "proto": [
+    "Wi-Fi",
+    "Matter"
+   ],
+   "energy": "none",
+   "buy": {
+    "hb": "https://lemur.run/sonoffminidhb",
+    "amz": "https://lemur.run/sonoffminidamz"
+   },
+   "img": "sonoff-mini-d"
+  },
+  {
+   "id": "sonoff-m5",
+   "cat": "switch",
+   "icon": "mdi:light-switch",
+   "name": "Sonoff M5 duvar anahtarı",
+   "kind": {
+    "tr": "Duvar anahtarı",
+    "en": "Wall switch"
+   },
+   "what": {
+    "tr": "Klasik anahtarın yerine geçer; tuşlar sahne de çalıştırır.",
+    "en": "Replaces a normal switch; buttons can run scenes."
+   },
+   "proto": [
+    "Wi-Fi",
+    "Matter"
+   ],
+   "energy": "none",
+   "buy": {
+    "hb": "https://lemur.run/sonoffm5hb",
+    "amz": "https://lemur.run/sonoffm5amz"
+   },
+   "img": "sonoff-m5"
+  },
+  {
+   "id": "sonoff-t5",
+   "cat": "switch",
+   "icon": "mdi:gesture-tap-button",
+   "name": "Sonoff TX Ultimate T5",
+   "kind": {
+    "tr": "Dokunmatik anahtar",
+    "en": "Touch switch"
+   },
+   "what": {
+    "tr": "Cam yüzeyli dokunmatik anahtar; ışıklı ve kaydırmalı.",
+    "en": "Glass touch switch with lights and slide gestures."
+   },
+   "proto": [
+    "Wi-Fi"
+   ],
+   "energy": "none",
+   "buy": {
+    "hb": "https://lemur.run/sonofft5hb",
+    "amz": "https://lemur.run/sonofft5amz"
+   },
+   "img": "sonoff-t5"
+  },
+  {
+   "id": "sonoff-nspanel-pro",
+   "cat": "switch",
+   "icon": "mdi:tablet-dashboard",
+   "name": "Sonoff NSPanel Pro 120",
+   "kind": {
+    "tr": "Duvar paneli",
+    "en": "Wall panel"
+   },
+   "what": {
+    "tr": "Duvara takılan küçük ekran; ışıklar ve sahneler bir dokunuşta.",
+    "en": "Small wall screen; lights and scenes one tap away."
+   },
+   "proto": [
+    "Wi-Fi",
+    "Zigbee"
+   ],
+   "energy": "none",
+   "buy": {
+    "amz": "https://lemur.run/sonoffnspanelproamz"
+   },
+   "img": "sonoff-nspanel-pro"
+  },
+  {
+   "id": "shelly-wall-xl",
+   "cat": "switch",
+   "icon": "mdi:tablet",
+   "name": "Shelly Wall Display XL",
+   "kind": {
+    "tr": "Duvar ekranı",
+    "en": "Wall display"
+   },
+   "what": {
+    "tr": "Duvara gömülü büyük ekran; bu panoyu duvarda açmak için ideal.",
+    "en": "Large in-wall screen; ideal for showing this dashboard on the wall."
+   },
+   "proto": [
+    "Wi-Fi",
+    "Bluetooth"
+   ],
+   "energy": "none",
+   "buy": {
+    "hb": "https://lemur.run/shellywallxlhb",
+    "amz": "https://lemur.run/shellywallxlamz"
+   },
+   "img": "shelly-wall-xl"
+  },
+  {
+   "id": "sonoff-r5",
+   "cat": "remote",
+   "icon": "mdi:remote",
+   "name": "Sonoff SwitchMan R5",
+   "kind": {
+    "tr": "Kumanda",
+    "en": "Remote"
+   },
+   "what": {
+    "tr": "Pilli 6 tuşlu sahne kumandası; duvara yapışır ya da elde gezer.",
+    "en": "Battery 6-button scene remote; sticks to a wall or stays in hand."
+   },
+   "proto": [
+    "RF"
+   ],
+   "energy": "none",
+   "buy": {
+    "hb": "https://lemur.run/sonoffr5hb",
+    "amz": "https://lemur.run/sonoffr5amz"
+   },
+   "img": "sonoff-r5"
+  },
+  {
+   "id": "aqara-mini-anahtar",
+   "cat": "remote",
+   "icon": "mdi:gesture-tap",
+   "name": "Aqara kablosuz mini anahtar",
+   "kind": {
+    "tr": "Kumanda",
+    "en": "Remote"
+   },
+   "what": {
+    "tr": "Tek tuşlu küçük kablosuz düğme; tek, çift ve uzun basış ayrı.",
+    "en": "Small wireless button; single, double and long press differ."
+   },
+   "proto": [
+    "Zigbee"
+   ],
+   "energy": "none",
+   "buy": {
+    "hb": "https://lemur.run/aqaraminianahtarhb",
+    "amz": "https://lemur.run/aqaraminianahtaramz"
+   },
+   "img": "aqara-mini-anahtar"
+  },
+  {
+   "id": "aqara-p1",
+   "cat": "sensor",
+   "icon": "mdi:motion-sensor",
+   "name": "Aqara Motion Sensor P1",
+   "kind": {
+    "tr": "Hareket sensörü",
+    "en": "Motion sensor"
+   },
+   "what": {
+    "tr": "Hareketle ışık yakmak için; pili uzun gider.",
+    "en": "For turning lights on with motion; long battery life."
+   },
+   "proto": [
+    "Zigbee"
+   ],
+   "energy": "none",
+   "buy": {
+    "hb": "https://lemur.run/aqarap1hb",
+    "amz": "https://lemur.run/aqarap1amz"
+   },
+   "img": "aqara-p1"
+  },
+  {
+   "id": "aqara-kapi-p2",
+   "cat": "sensor",
+   "icon": "mdi:door-open",
+   "name": "Aqara kapı/pencere sensörü P2",
+   "kind": {
+    "tr": "Kapı sensörü",
+    "en": "Door sensor"
+   },
+   "what": {
+    "tr": "Kapı ve pencere açılınca haber verir.",
+    "en": "Tells when a door or window opens."
+   },
+   "proto": [
+    "Thread",
+    "Matter"
+   ],
+   "energy": "none",
+   "buy": {
+    "hb": "https://lemur.run/aqarakapip2hb",
+    "amz": "https://lemur.run/aqarakapip2amz"
+   },
+   "img": "aqara-kapi-p2"
+  },
+  {
+   "id": "aqara-titresim",
+   "cat": "sensor",
+   "icon": "mdi:vibrate",
+   "name": "Aqara titreşim sensörü",
+   "kind": {
+    "tr": "Titreşim sensörü",
+    "en": "Vibration sensor"
+   },
+   "what": {
+    "tr": "Makinenin bittiğini ya da bir şeyin sarsıldığını anlar.",
+    "en": "Notices a machine finishing or something being moved."
+   },
+   "proto": [
+    "Zigbee"
+   ],
+   "energy": "none",
+   "buy": {
+    "hb": "https://lemur.run/aqaratitresimhb",
+    "amz": "https://lemur.run/aqaratitresimamz"
+   },
+   "img": "aqara-titresim"
+  },
+  {
+   "id": "aqara-su-sizinti",
+   "cat": "sensor",
+   "icon": "mdi:water-alert",
+   "name": "Aqara su sızıntı sensörü",
+   "kind": {
+    "tr": "Su sızıntı",
+    "en": "Water leak"
+   },
+   "what": {
+    "tr": "Lavabo, makine ya da arıtma altına; su değince haber verir.",
+    "en": "Under a sink, machine or filter; alerts on water."
+   },
+   "proto": [
+    "Zigbee"
+   ],
+   "energy": "none",
+   "buy": {
+    "hb": "https://lemur.run/aqarasusizintihb",
+    "amz": "https://lemur.run/aqarasusizintiamz"
+   },
+   "img": "aqara-su-sizinti"
+  },
+  {
+   "id": "hue-hareket",
+   "cat": "sensor",
+   "icon": "mdi:motion-sensor",
+   "name": "Philips Hue hareket sensörü",
+   "kind": {
+    "tr": "Hareket sensörü",
+    "en": "Motion sensor"
+   },
+   "what": {
+    "tr": "Hareket, ışık seviyesi ve sıcaklık; Hue köprüsüyle.",
+    "en": "Motion, light level and temperature; with the Hue bridge."
+   },
+   "proto": [
+    "Zigbee"
+   ],
+   "energy": "none",
+   "buy": {
+    "hb": "https://lemur.run/hueharekethb",
+    "amz": "https://lemur.run/huehareketamz"
+   },
+   "img": "hue-hareket"
+  },
+  {
+   "id": "sonoff-snzb02d",
+   "cat": "sensor",
+   "icon": "mdi:thermometer",
+   "name": "Sonoff SNZB-02D",
+   "kind": {
+    "tr": "Sıcaklık ve nem",
+    "en": "Temperature and humidity"
+   },
+   "what": {
+    "tr": "Ekranlı sıcaklık ve nem ölçer; odada da görünür.",
+    "en": "Temperature and humidity with a display you can read in the room."
+   },
+   "proto": [
+    "Zigbee"
+   ],
+   "energy": "none",
+   "buy": {
+    "hb": "https://lemur.run/sonoffsnzb02dhb",
+    "amz": "https://lemur.run/sonoffsnzb02damz"
+   },
+   "img": "sonoff-snzb02d"
+  },
+  {
+   "id": "aqara-m3",
+   "cat": "hub",
+   "icon": "mdi:hub",
+   "name": "Aqara Hub M3",
+   "kind": {
+    "tr": "Hub",
+    "en": "Hub"
+   },
+   "what": {
+    "tr": "Aqara cihazlarını Matter ile Home Assistant'a bağlar; Thread sınır yönlendirici.",
+    "en": "Brings Aqara devices to Home Assistant over Matter; a Thread border router."
+   },
+   "proto": [
+    "Zigbee",
+    "Thread",
+    "Matter",
+    "Ethernet"
+   ],
+   "energy": "none",
+   "buy": {
+    "hb": "https://lemur.run/aqaram3hb",
+    "amz": "https://lemur.run/aqaram3amz"
+   },
+   "img": "aqara-m3"
+  },
+  {
+   "id": "sonoff-dongle",
+   "cat": "hub",
+   "icon": "mdi:usb",
+   "name": "Sonoff Zigbee Dongle Plus",
+   "kind": {
+    "tr": "Zigbee çubuğu",
+    "en": "Zigbee stick"
+   },
+   "what": {
+    "tr": "Home Assistant'ın Zigbee ağı için USB çubuk.",
+    "en": "USB stick for Home Assistant's Zigbee network."
+   },
+   "proto": [
+    "Zigbee",
+    "Thread"
+   ],
+   "energy": "none",
+   "buy": {
+    "hb": "https://lemur.run/sonoffdonglehb",
+    "amz": "https://lemur.run/sonoffdongleamz"
+   },
+   "img": "sonoff-dongle"
+  },
+  {
+   "id": "asus-bq16",
+   "cat": "hub",
+   "icon": "mdi:router-network",
+   "name": "ASUS ZenWiFi BQ16",
+   "kind": {
+    "tr": "Mesh Wi-Fi",
+    "en": "Mesh Wi-Fi"
+   },
+   "what": {
+    "tr": "Çok sayıda akıllı cihazı rahat taşıyan Wi-Fi 7 mesh.",
+    "en": "Wi-Fi 7 mesh that carries many smart devices with ease."
+   },
+   "proto": [
+    "Wi-Fi",
+    "Ethernet"
+   ],
+   "energy": "none",
+   "buy": {
+    "hb": "https://lemur.run/asusbq16hb",
+    "amz": "https://lemur.run/asusbq16amz"
+   },
+   "img": "asus-bq16"
+  },
+  {
+   "id": "govee-ultra-tavan",
+   "cat": "light",
+   "icon": "mdi:ceiling-light",
+   "name": "Govee Ceiling Light Ultra",
+   "kind": {
+    "tr": "Tavan lambası",
+    "en": "Ceiling light"
+   },
+   "what": {
+    "tr": "53 cm tavan lambası; ortası ve halkası ayrı renk, efektler panelden.",
+    "en": "53 cm ceiling light; centre and ring in separate colours, effects from the dashboard."
+   },
+   "proto": [
+    "Wi-Fi",
+    "LAN",
+    "Bluetooth",
+    "Matter"
+   ],
+   "energy": "lut",
+   "buy": {
+    "hb": "https://lemur.run/goveeultratavanhb"
+   },
+   "img": "govee-ultra-tavan",
+   "pool": "govee|h1270"
+  },
+  {
+   "id": "govee-r1250",
+   "cat": "light",
+   "icon": "mdi:ceiling-light-outline",
+   "name": "Govee Ceiling Light Pro",
+   "kind": {
+    "tr": "Tavan lambası",
+    "en": "Ceiling light"
+   },
+   "what": {
+    "tr": "46 cm yuvarlak tavan lambası; iki bölgeli renk, beyazı da ayarlanır.",
+    "en": "46 cm round ceiling light; two-zone colour plus tunable white."
+   },
+   "proto": [
+    "Wi-Fi",
+    "LAN",
+    "Bluetooth",
+    "Matter"
+   ],
+   "energy": "wait",
+   "buy": {
+    "hb": "https://lemur.run/goveer1250hb"
+   },
+   "img": "govee-r1250",
+   "pool": "govee|r1250"
+  },
+  {
+   "id": "govee-lantern",
+   "cat": "light",
+   "icon": "mdi:floor-lamp-outline",
+   "name": "Govee Lantern Floor Lamp",
+   "kind": {
+    "tr": "Köşe lambası",
+    "en": "Floor lamp"
+   },
+   "what": {
+    "tr": "160 cm fener tipi köşe lambası; sıcak-soğuk beyaz ve renk.",
+    "en": "160 cm lantern floor lamp; warm to cool white and colour."
+   },
+   "proto": [
+    "Wi-Fi",
+    "LAN",
+    "Bluetooth",
+    "Matter"
+   ],
+   "energy": "lut",
+   "buy": {
+    "hb": "https://lemur.run/goveelanternhb"
+   },
+   "img": "govee-lantern",
+   "pool": "govee|r1630"
+  },
+  {
+   "id": "govee-h61f5",
+   "cat": "light",
+   "icon": "mdi:led-strip-variant",
+   "name": "Govee Strip Light 2 Pro",
+   "kind": {
+    "tr": "LED şerit",
+    "en": "LED strip"
+   },
+   "what": {
+    "tr": "5 m kesilebilir şerit; renkli ve ayrı beyaz LED, Matter destekli.",
+    "en": "5 m cuttable strip; colour plus separate white LEDs, Matter ready."
+   },
+   "proto": [
+    "Wi-Fi",
+    "LAN",
+    "Bluetooth",
+    "Matter"
+   ],
+   "energy": "lut",
+   "buy": {
+    "hb": "https://lemur.run/goveeh61f5hb"
+   },
+   "img": "govee-h61f5",
+   "pool": "govee|h61f5"
+  },
+  {
+   "id": "govee-h6046",
+   "cat": "light",
+   "icon": "mdi:lightbulb-variant-outline",
+   "name": "Govee Flow Plus 38 cm",
+   "kind": {
+    "tr": "Işık çubukları",
+    "en": "Light bars"
+   },
+   "what": {
+    "tr": "38 cm iki ışık çubuğu; TV ya da masa arkası için.",
+    "en": "Two 38 cm light bars; for behind a TV or desk."
+   },
+   "proto": [
+    "Wi-Fi",
+    "LAN",
+    "Bluetooth",
+    "Matter"
+   ],
+   "energy": "wait",
+   "buy": {
+    "hb": "https://lemur.run/goveeh6046hb"
+   },
+   "img": "govee-h6046",
+   "pool": "govee|h6046"
+  },
+  {
+   "id": "hue-duvar",
+   "cat": "light",
+   "icon": "mdi:wall-sconce-flat-variant",
+   "name": "Philips Hue duvar aydınlatma (2'li)",
+   "kind": {
+    "tr": "Duvar lambası",
+    "en": "Wall light"
+   },
+   "what": {
+    "tr": "İç mekân duvar lambası, iki adet; Hue köprüsüyle çalışır.",
+    "en": "Indoor wall lights, pack of two; works with the Hue bridge."
+   },
+   "proto": [
+    "Zigbee",
+    "Bluetooth"
+   ],
+   "energy": "wait",
+   "buy": {
+    "hb": "https://lemur.run/hueduvarhb"
+   },
+   "img": "hue-duvar"
+  },
+  {
+   "id": "hue-flourish",
+   "cat": "light",
+   "icon": "mdi:lamp",
+   "name": "Philips Hue Flourish masa lambası",
+   "kind": {
+    "tr": "Masa lambası",
+    "en": "Table lamp"
+   },
+   "what": {
+    "tr": "Renkli masa lambası; Hue köprüsüyle yerel çalışır.",
+    "en": "Colour table lamp; runs locally with the Hue bridge."
+   },
+   "proto": [
+    "Zigbee",
+    "Bluetooth"
+   ],
+   "energy": "wait",
+   "buy": {
+    "hb": "https://lemur.run/hueflourishhb"
+   },
+   "img": "hue-flourish"
+  },
+  {
+   "id": "hue-signe-masa",
+   "cat": "light",
+   "icon": "mdi:desk-lamp",
+   "name": "Philips Hue Gradient Signe masa",
+   "kind": {
+    "tr": "Masa lambası",
+    "en": "Table lamp"
+   },
+   "what": {
+    "tr": "Gradyan renkli ince masa lambası; duvara renk yayar.",
+    "en": "Slim gradient table lamp; washes the wall with colour."
+   },
+   "proto": [
+    "Zigbee",
+    "Bluetooth"
+   ],
+   "energy": "wait",
+   "buy": {
+    "hb": "https://lemur.run/huesignemasahb"
+   },
+   "img": "hue-signe-masa"
+  },
+  {
+   "id": "shelly-plug-m",
+   "cat": "plug",
+   "icon": "mdi:power-socket-de",
+   "name": "Shelly Plug M Gen3 (2'li)",
+   "kind": {
+    "tr": "Priz ve ölçüm",
+    "en": "Plug and metering"
+   },
+   "what": {
+    "tr": "Enerji ölçümlü akıllı priz, iki adet; yerel çalışır.",
+    "en": "Smart plug with energy metering, pack of two; works locally."
+   },
+   "proto": [
+    "Wi-Fi",
+    "Bluetooth",
+    "Matter",
+    "Local"
+   ],
+   "energy": "self",
+   "buy": {
+    "hb": "https://lemur.run/shellyplugmhb"
+   },
+   "img": "shelly-plug-m"
+  },
+  {
+   "id": "sonoff-mini-r4",
+   "cat": "plug",
+   "icon": "mdi:electric-switch",
+   "name": "Sonoff MINI R4",
+   "kind": {
+    "tr": "Röle",
+    "en": "Relay"
+   },
+   "what": {
+    "tr": "Duvar anahtarının arkasına giren küçük röle; Matter destekli.",
+    "en": "Small relay that fits behind a wall switch; Matter ready."
+   },
+   "proto": [
+    "Wi-Fi",
+    "Matter"
+   ],
+   "energy": "none",
+   "buy": {
+    "hb": "https://lemur.run/sonoffminir4hb"
+   },
+   "img": "sonoff-mini-r4"
+  },
+  {
+   "id": "sonoff-nspanel-gen2",
+   "cat": "switch",
+   "icon": "mdi:tablet-dashboard",
+   "name": "Sonoff NSPanel Pro Gen2",
+   "kind": {
+    "tr": "Duvar paneli",
+    "en": "Wall panel"
+   },
+   "what": {
+    "tr": "Dokunmatik duvar paneli; iki kanal röle ve Zigbee hub.",
+    "en": "Touch wall panel; two relay channels and a Zigbee hub."
+   },
+   "proto": [
+    "Wi-Fi",
+    "Zigbee",
+    "Matter"
+   ],
+   "energy": "none",
+   "buy": {
+    "hb": "https://lemur.run/sonoffnspanelgen2hb"
+   },
+   "img": "sonoff-nspanel-gen2"
+  },
+  {
+   "id": "aqara-h1-remote",
+   "cat": "remote",
+   "icon": "mdi:light-switch",
+   "name": "Aqara H1 kablosuz ikili anahtar",
+   "kind": {
+    "tr": "Kumanda",
+    "en": "Remote"
+   },
+   "what": {
+    "tr": "Pilli, iki tuşlu duvar anahtarı; istediğin yere yapışır.",
+    "en": "Battery two-button wall switch; sticks anywhere."
+   },
+   "proto": [
+    "Zigbee"
+   ],
+   "energy": "none",
+   "buy": {
+    "hb": "https://lemur.run/aqarah1remotehb"
+   },
+   "img": "aqara-h1-remote"
+  },
+  {
+   "id": "hue-dial",
+   "cat": "remote",
+   "icon": "mdi:knob",
+   "name": "Philips Hue Tap Dial",
+   "kind": {
+    "tr": "Kumanda",
+    "en": "Remote"
+   },
+   "what": {
+    "tr": "Dört tuşlu, döner düğmeli kumanda; ışığı çevirerek kısıp açarsın.",
+    "en": "Four-button remote with a dial; turn it to dim lights."
+   },
+   "proto": [
+    "Zigbee"
+   ],
+   "energy": "none",
+   "buy": {
+    "hb": "https://lemur.run/huedialhb"
+   },
+   "img": "hue-dial"
+  },
+  {
+   "id": "aqara-p2-motion",
+   "cat": "sensor",
+   "icon": "mdi:motion-sensor",
+   "name": "Aqara Motion Sensor P2",
+   "kind": {
+    "tr": "Hareket sensörü",
+    "en": "Motion sensor"
+   },
+   "what": {
+    "tr": "Hareket ve ışık sensörü; Thread ile Matter üzerinden bağlanır.",
+    "en": "Motion and light sensor; joins over Thread with Matter."
+   },
+   "proto": [
+    "Thread",
+    "Matter"
+   ],
+   "energy": "none",
+   "buy": {
+    "hb": "https://lemur.run/aqarap2motionhb"
+   },
+   "img": "aqara-p2-motion"
+  },
+  {
+   "id": "sonoff-snzb02p",
+   "cat": "sensor",
+   "icon": "mdi:thermometer",
+   "name": "Sonoff SNZB-02P",
+   "kind": {
+    "tr": "Sıcaklık ve nem",
+    "en": "Temperature and humidity"
+   },
+   "what": {
+    "tr": "Küçük sıcaklık ve nem sensörü; Zigbee.",
+    "en": "Small temperature and humidity sensor; Zigbee."
+   },
+   "proto": [
+    "Zigbee"
+   ],
+   "energy": "none",
+   "buy": {
+    "hb": "https://lemur.run/sonoffsnzb02phb"
+   },
+   "img": "sonoff-snzb02p"
+  },
+  {
+   "id": "aqara-e1-stor",
+   "cat": "other",
+   "icon": "mdi:roller-shade",
+   "name": "Aqara Roller Shade Driver E1",
+   "kind": {
+    "tr": "Stor motoru",
+    "en": "Roller shade driver"
+   },
+   "what": {
+    "tr": "Zincirli storu akıllı yapar; panelden açılıp kapanır.",
+    "en": "Makes a chain roller shade smart; opens and closes from the dashboard."
+   },
+   "proto": [
+    "Zigbee"
+   ],
+   "energy": "none",
+   "buy": {
+    "hb": "https://lemur.run/aqarae1storhb"
+   },
+   "img": "aqara-e1-stor"
+  },
+  {
+   "id": "sensibo-sky",
+   "cat": "climate",
+   "icon": "mdi:air-conditioner",
+   "name": "Sensibo Sky",
+   "kind": {
+    "tr": "Klima kontrolü",
+    "en": "AC controller"
+   },
+   "what": {
+    "tr": "Kızılötesiyle klimayı akıllı yapar; sıcaklık ve nem de ölçer.",
+    "en": "Makes an AC smart over infrared; also reads temperature and humidity."
+   },
+   "proto": [
+    "Wi-Fi"
+   ],
+   "energy": "none",
+   "buy": {
+    "hb": "https://lemur.run/sensiboskyhb"
+   },
+   "img": "sensibo-sky"
+  },
+  {
+   "id": "homepod-mini",
+   "cat": "other",
+   "icon": "mdi:speaker",
+   "name": "Apple HomePod mini",
+   "kind": {
+    "tr": "Akıllı hoparlör",
+    "en": "Smart speaker"
+   },
+   "what": {
+    "tr": "Hoparlör ve Thread sınır yönlendirici; panelden müzik çalınır.",
+    "en": "Speaker and Thread border router; play music from the dashboard."
+   },
+   "proto": [
+    "Wi-Fi",
+    "Thread"
+   ],
+   "energy": "none",
+   "buy": {
+    "hb": "https://lemur.run/homepodminihb"
+   },
+   "img": "homepod-mini"
+  },
+  {
+   "id": "homepod",
+   "cat": "other",
+   "icon": "mdi:speaker",
+   "name": "Apple HomePod",
+   "kind": {
+    "tr": "Akıllı hoparlör",
+    "en": "Smart speaker"
+   },
+   "what": {
+    "tr": "Güçlü ses, sıcaklık ve nem sensörü; Thread sınır yönlendirici.",
+    "en": "Big sound, temperature and humidity sensor; Thread border router."
+   },
+   "proto": [
+    "Wi-Fi",
+    "Thread"
+   ],
+   "energy": "none",
+   "buy": {
+    "hb": "https://app.hb.biz/mrkGMhFKHn2M"
+   },
+   "img": "homepod"
+  },
+  {
+   "id": "apple-tv",
+   "cat": "other",
+   "icon": "mdi:apple",
+   "name": "Apple TV 4K",
+   "kind": {
+    "tr": "Medya oynatıcı",
+    "en": "Media player"
+   },
+   "what": {
+    "tr": "Panelden kumanda edilir; Thread sınır yönlendirici.",
+    "en": "Controlled from the dashboard; Thread border router."
+   },
+   "proto": [
+    "Wi-Fi",
+    "Ethernet",
+    "Thread"
+   ],
+   "energy": "none",
+   "buy": {
+    "hb": "https://app.hb.biz/mm0Ki9Mx29Q1"
+   },
+   "img": "apple-tv"
+  },
+  {
+   "id": "roborock-saros10",
+   "cat": "other",
+   "icon": "mdi:robot-vacuum",
+   "name": "Roborock Saros 10",
+   "kind": {
+    "tr": "Robot süpürge",
+    "en": "Robot vacuum"
+   },
+   "what": {
+    "tr": "Süpürür ve paspaslar; odaları panelden başlatırsın.",
+    "en": "Vacuums and mops; start rooms from the dashboard."
+   },
+   "proto": [
+    "Wi-Fi"
+   ],
+   "energy": "none",
+   "buy": {
+    "hb": "https://app.hb.biz/gmK4QzqsoGQS"
+   },
+   "img": "roborock-saros10"
+  },
+  {
+   "id": "govee-sync-box-55",
+   "cat": "light",
+   "icon": "mdi:television-ambient-light",
+   "name": "Govee AI Sync Box 2 (55-65\")",
+   "kind": {
+    "tr": "TV arkası ışık",
+    "en": "TV backlight"
+   },
+   "what": {
+    "tr": "55-65 inç TV için kamerasız ekran senkronu; şerit HDMI kutusuyla gelir.",
+    "en": "Screen sync for 55-65 inch TVs without a camera; strip comes with an HDMI box."
+   },
+   "proto": [
+    "Wi-Fi",
+    "LAN",
+    "Bluetooth",
+    "Matter"
+   ],
+   "energy": "wait",
+   "buy": {
+    "hb": "https://lemur.run/git.php?k=tvbox1&m=268&a=akilliev"
+   },
+   "img": "govee-sync-box-55"
+  },
+  {
+   "id": "govee-uplighter",
+   "cat": "light",
+   "icon": "mdi:floor-lamp-torchiere",
+   "name": "Govee Uplighter Floor Lamp",
+   "kind": {
+    "tr": "Köşe lambası",
+    "en": "Floor lamp"
+   },
+   "what": {
+    "tr": "Tavana vuran renkli köşe lambası; odayı dolaylı aydınlatır.",
+    "en": "Colour floor lamp that washes the ceiling; lights the room indirectly."
+   },
+   "proto": [
+    "Wi-Fi",
+    "Bluetooth",
+    "Matter"
+   ],
+   "energy": "wait",
+   "buy": {
+    "hb": "https://lemur.run/git.php?k=uplight&m=84&a=akilliev",
+    "amz": "https://lemur.run/git.php?k=uplight&m=86&a=akilliev"
+   },
+   "img": "govee-uplighter"
+  },
+  {
+   "id": "govee-neon",
+   "cat": "light",
+   "icon": "mdi:led-strip-variant",
+   "name": "Govee Neon şerit (3 m)",
+   "kind": {
+    "tr": "Neon şerit",
+    "en": "Neon strip"
+   },
+   "what": {
+    "tr": "Bükülebilen neon şerit; duvara yazı ve şekil yapılır.",
+    "en": "Bendable neon strip; shape words and figures on the wall."
+   },
+   "proto": [
+    "Wi-Fi",
+    "Bluetooth"
+   ],
+   "energy": "wait",
+   "buy": {
+    "hb": "https://lemur.run/git.php?k=2hwq&m=142&a=akilliev"
+   },
+   "img": "govee-neon"
+  },
+  {
+   "id": "govee-strip-uzatma",
+   "cat": "light",
+   "icon": "mdi:led-strip",
+   "name": "Govee Strip Light 2 Pro uzatma (1 m)",
+   "kind": {
+    "tr": "Şerit uzatma",
+    "en": "Strip extension"
+   },
+   "what": {
+    "tr": "Strip Light 2 Pro için 1 metre uzatma.",
+    "en": "1 metre extension for Strip Light 2 Pro."
+   },
+   "proto": [
+    "Wi-Fi"
+   ],
+   "energy": "none",
+   "buy": {
+    "hb": "https://lemur.run/git.php?k=serituzatma&m=274&a=akilliev"
+   },
+   "img": "govee-strip-uzatma"
+  },
+  {
+   "id": "hue-gradient-lightstrip",
+   "cat": "light",
+   "icon": "mdi:led-strip-variant",
+   "name": "Philips Hue Gradient Lightstrip (2 m)",
+   "kind": {
+    "tr": "LED şerit",
+    "en": "LED strip"
+   },
+   "what": {
+    "tr": "Aynı anda birden çok renk gösteren 2 m Hue şeridi.",
+    "en": "2 m Hue strip that shows several colours at once."
+   },
+   "proto": [
+    "Zigbee",
+    "Bluetooth"
+   ],
+   "energy": "wait",
+   "buy": {
+    "hb": "https://lemur.run/git.php?k=cybtz&m=155&a=akilliev"
+   },
+   "img": "hue-gradient-lightstrip"
+  },
+  {
+   "id": "tapo-priz",
+   "cat": "plug",
+   "icon": "mdi:power-socket-de",
+   "name": "TP-Link Tapo akıllı priz",
+   "kind": {
+    "tr": "Akıllı priz",
+    "en": "Smart plug"
+   },
+   "what": {
+    "tr": "Uygun fiyatlı Wi-Fi priz; Home Assistant’a yerel bağlanır.",
+    "en": "Affordable Wi-Fi plug; connects to Home Assistant locally."
+   },
+   "proto": [
+    "Wi-Fi"
+   ],
+   "energy": "none",
+   "buy": {
+    "hb": "https://lemur.run/git.php?k=h0m58&m=129&a=akilliev"
+   },
+   "img": "tapo-priz"
+  },
+  {
+   "id": "sonoff-mini-rbs",
+   "cat": "plug",
+   "icon": "mdi:window-shutter-settings",
+   "name": "Sonoff MINI-RBS",
+   "kind": {
+    "tr": "Perde rölesi",
+    "en": "Shade relay"
+   },
+   "what": {
+    "tr": "Panjur ve stor motorunu akıllı yapan küçük röle; konum yüzdesiyle çalışır.",
+    "en": "Small relay that makes shutter and shade motors smart; works with position percent."
+   },
+   "proto": [
+    "Wi-Fi",
+    "Matter"
+   ],
+   "energy": "none",
+   "buy": {
+    "hb": "https://lemur.run/git.php?k=wav&m=157&a=akilliev"
+   },
+   "img": "sonoff-mini-rbs"
+  },
+  {
+   "id": "stor-motoru",
+   "cat": "other",
+   "icon": "mdi:roller-shade",
+   "name": "Boru tipi stor motoru",
+   "kind": {
+    "tr": "Stor motoru",
+    "en": "Tubular shade motor"
+   },
+   "what": {
+    "tr": "Stor perdenin borusuna giren motor; perde rölesiyle panelden kumanda edilir.",
+    "en": "Motor that fits inside the shade tube; controlled from the dashboard with a shade relay."
+   },
+   "proto": [
+    "RF"
+   ],
+   "energy": "none",
+   "buy": {
+    "hb": "https://lemur.run/git.php?k=83fh&m=158&a=akilliev"
+   },
+   "img": "stor-motoru"
+  },
+  {
+   "id": "sonoff-trvzb",
+   "cat": "climate",
+   "icon": "mdi:radiator",
+   "name": "Sonoff TRVZB",
+   "kind": {
+    "tr": "Kalorifer vanası",
+    "en": "Radiator valve"
+   },
+   "what": {
+    "tr": "Peteği oda oda ısıtır; sıcaklığı panelden ayarlarsın.",
+    "en": "Heats each radiator room by room; set the temperature from the dashboard."
+   },
+   "proto": [
+    "Zigbee"
+   ],
+   "energy": "none",
+   "buy": {
+    "hb": "https://lemur.run/git.php?k=qhuz&m=161&a=akilliev"
+   },
+   "img": "sonoff-trvzb"
+  },
+  {
+   "id": "sonoff-dongle-max",
+   "cat": "hub",
+   "icon": "mdi:usb",
+   "name": "Sonoff Dongle Max",
+   "kind": {
+    "tr": "Zigbee ve Thread hub",
+    "en": "Zigbee and Thread hub"
+   },
+   "what": {
+    "tr": "Home Assistant için Zigbee ve Thread; USB, Ethernet ya da Wi-Fi ile bağlanır.",
+    "en": "Zigbee and Thread for Home Assistant; connects over USB, Ethernet or Wi-Fi."
+   },
+   "proto": [
+    "Zigbee",
+    "Thread",
+    "Ethernet"
+   ],
+   "energy": "none",
+   "buy": {
+    "hb": "https://lemur.run/git.php?k=p931&m=164&a=akilliev"
+   },
+   "img": "sonoff-dongle-max"
+  },
+  {
+   "id": "sonoff-zbbridge",
+   "cat": "hub",
+   "icon": "mdi:hub",
+   "name": "Sonoff Zigbee Bridge Pro",
+   "kind": {
+    "tr": "Hub",
+    "en": "Hub"
+   },
+   "what": {
+    "tr": "Sonoff Zigbee cihazları için hub.",
+    "en": "Hub for Sonoff Zigbee devices."
+   },
+   "proto": [
+    "Zigbee",
+    "Wi-Fi"
+   ],
+   "energy": "none",
+   "buy": {
+    "hb": "https://lemur.run/git.php?k=0tglak&m=162&a=akilliev"
+   },
+   "img": "sonoff-zbbridge"
+  },
+  {
+   "id": "ezviz-kapi",
+   "cat": "other",
+   "icon": "mdi:doorbell-video",
+   "name": "EZVIZ kameralı kapı dürbünü",
+   "kind": {
+    "tr": "Kapı dürbünü",
+    "en": "Door viewer camera"
+   },
+   "what": {
+    "tr": "Ekranlı kameralı kapı dürbünü; kapıdakini telefondan görürsün.",
+    "en": "Door viewer with a screen and camera; see who is at the door on your phone."
+   },
+   "proto": [
+    "Wi-Fi"
+   ],
+   "energy": "none",
+   "buy": {
+    "hb": "https://lemur.run/git.php?k=ql2x&m=111&a=akilliev"
+   },
+   "img": "ezviz-kapi"
+  }
+ ]
+}

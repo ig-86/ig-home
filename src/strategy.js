@@ -30,7 +30,7 @@ function lpFxSwatch(hues) {
 function lpBgCss(b) {
   if (!b || !b.mode || b.mode === 'dark') return null;
   if (b.mode === 'black') return '#000000';
-  if (b.mode === 'color') return 'linear-gradient(rgba(0,0,0,0) 35%, rgba(0,0,0,0.25)) fixed, ' + (b.color || '#0e1726');
+  if (b.mode === 'color') return 'linear-gradient(rgba(0,0,0,0) 35%, rgba(0,0,0,0.25)) fixed, ' + (/^#[0-9a-fA-F]{3,8}$/.test(String(b.color || '')) ? b.color : '#0e1726');   // yalnız renk kodu (yedekten gelen başka değer dışarıdan adres yükletemesin)
   if (b.mode === 'img') return b.url ? "center / cover no-repeat fixed url('" + String(b.url).replace(/'/g, '') + "')" : null;
   if (b.mode === 'fx') {
     const hs = lpFxHues(b.fx), h = hs.length === 1 ? [hs[0], (hs[0] + 22) % 360] : hs;
@@ -50,6 +50,23 @@ function lpBgOf(s) {
   return s.bg && s.bg.mode === 'dark' ? LP_DARK_BG : (s.bg && s.bg.mode ? (lpBgCss(s.bg) || LP_DARK_BG) : LP_DEFAULT_BG);
 }
 
+// zeminin ana (en koyu, en alttaki) rengi: üst bar gizliyken telefonun durum çubuğu bu renge boyanır (#11)
+// odaya özel zemin (v0.29.2): sekmenin bg'si ({mode: 'dark'|'black'|'color'|'fx', ...}); yoksa null
+function lpTabBg(tab) { const b = tab && tab.bg; if (!b || typeof b !== 'object' || !b.mode) return null; return b.mode === 'dark' ? LP_DARK_BG : lpBgCss(b); }
+// zemin açık renk mi (yalnız düz renk seçiminde): üstteki yazılar koyuya döner (v0.32)
+function lpBgLight(s, tab) {
+  const b = (tab && tab.bg && tab.bg.mode ? tab.bg : (s || {}).bg) || {};
+  if (b.mode !== 'color' || !/^#[0-9a-fA-F]{6}$/.test(b.color || '')) return false;
+  const n = parseInt(b.color.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, bl = n & 255;
+  return (0.299 * r + 0.587 * g + 0.114 * bl) > 150;
+}
+function lpBgBase(s) {
+  const b = (s || {}).bg || {};
+  if (b.mode === 'img' || b.mode === 'black') return '#000000';
+  const c = String(lpBgOf(s)).match(/#[0-9a-fA-F]{6}\b/g);
+  return c ? c[c.length - 1] : '#0b0e15';
+}
+
 class IsmetHomeStrategy extends HTMLElement {
   static async generate(config, hass) {
     const lang = pickLang(hass);
@@ -60,7 +77,8 @@ class IsmetHomeStrategy extends HTMLElement {
     }
     const tabs = (data.tabs && data.tabs.length) ? data.tabs : buildDefaultTabs(hass, lang);
     const settings = data.settings || {};
-    IsmetScale.set(settings.canvas || null, settings.kiosk || null, lpKioskBtn(hass, settings));
+    const bgSet = lpPhoneScreen() ? lpPhoneMerge(settings) : settings;
+    IsmetScale.set(settings.canvas || null, settings.kiosk || null, lpBgBase(bgSet), lpKioskBtn(hass, settings));
     // Zemin: ayarda HA'nın görünüm arka planı biçiminde (resim, opaklık...) ya da CSS metni olarak verilebilir; HA kendisi çizer.
     const bg = lpBgOf(lpPhoneScreen() ? lpPhoneMerge(settings) : settings);   // telefonda telefona özel zemin
     window.__LHD_VIEWS = tabs.map((x) => x.id);   // kartın gezinmesi bilsin: hangi sekmelerin HA'da görünümü var
@@ -71,7 +89,7 @@ class IsmetHomeStrategy extends HTMLElement {
           path: tab.id,
           icon: tab.icon,
           type: 'panel',
-          background: bg,
+          background: (lpPhoneScreen() && settings.phone && settings.phone.style && settings.phone.style.bg) ? bg : (lpTabBg(tab) || bg),   // telefona özel zemin önce, sonra odanın kendi zemini
           cards: [{ type: 'custom:ismet-home-card', tab: tab.id }]
         };
         if (settings.theme_name) v.theme = settings.theme_name;

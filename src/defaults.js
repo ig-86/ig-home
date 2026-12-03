@@ -5,10 +5,13 @@
 // - Her alan bir sekme (kat sırasına göre, sonra HA'daki alan sırası). Klima/medya yoksa ve 3'ten az ışık varsa küçük oda sayılır,
 //   ayrı sekme açılmaz (koridor, banyo gibi yerler üst şeridi kalabalıklaştırmasın).
 // - Küçük odaların ve alana atanmamış cihazların hepsi sondaki "Diğer" sekmesinde (en az bir oda sekmesi açıldıysa).
+// - Hiçbir cihaz kaybolmaz: oda ve "Diğer" sekmelerinde adet sınırı yok (bölüm sığmazsa kutusunda kayar); "Ev" özettir ama
+//   oda sekmesi hiç açılmadıysa (alanı olmayan ev) evin bütün cihazlarını gösterir; başka sekmeye girmeyen her şey "Diğer"de.
 // - Küçük ışık grubunun üyeleri ayrıca gösterilmez; odanın tamamını kapsayan büyük grupta üyeler de görünür.
 // - Şerit/lamba segmentleri, ışığı olan cihazın güç anahtarı ve tarayıcı eklentisi (browser_mod) varlıkları alınmaz.
 // - Parametre isteyen betikler senaryo düğmesi olmaz.
 // - İsmet Light Effect Card kuruluysa efekt ekranı üst şeritteki "Efektler" düğmesinden açılır (kart çizer, burada bir şey eklenmez).
+// - Tek odalı ev (bütün cihazlar o odada): oda sekmesi Ev'in aynısı olacağından açılmaz, Ev evin tamamını gösterir.
 // - En fazla 6 oda sekmesi; fazlası ve küçük odalar "Diğer"de (sekme sayısı 8'i geçmesin, oda kaybolmasın).
 // - Anahtarlardan (switch) sadece priz ve aydınlatma gibi görünenler alınır; ayar anahtarları ve gizli varlıklar alınmaz.
 // Eski Safari için ?. ve ?? yok.
@@ -40,6 +43,7 @@ function lhdKind(it) {
   if (typeof it === 'string') it = { entity: it };
   if (it.card && typeof it.card === 'object') return 'card';   // gömülü HA kartı
   if (typeof it.pet === 'string') return 'pet';
+  if (typeof it.energy === 'string') return 'energy';       // enerji kartı (src/energy.js)
   if (typeof it.subtitle === 'string') return 'sub';           // bölüm içinde alt başlık (yalnız yazı, tam satır)       // besleme kartı (evcil hayvan)
   if (!it.entity) return Object.prototype.hasOwnProperty.call(it, 'action') ? 'scene' : 'ph';
   const d = it.entity.split('.')[0];
@@ -87,11 +91,18 @@ function lhdNormTab(tab) {
 // Bölümdeki öğe türleri (yönetim panelindeki özet için): { tile: 7, scene: 2, ... }
 // Telefona özel ayarlar (v0.22) için öğenin kalıcı anahtarı: cihaz kimliği, yoksa türüne göre ad/simge.
 // Öğe listede yer değiştirse de anahtar aynı kalır (sıra numarası kullanılmaz).
+// v0.36: bölümde aynı anahtarlı iki öğe (adsız iki boş karo, başlıksız iki markdown kartı ...) telefonda ayrı ayarlanınca yönetim paneli
+// ikisine kalıcı bir pk verir (admin.js _phSplit); anahtar o zaman eski anahtar + '#' + pk. pk'siz öğenin anahtarı eskisi gibi.
 function lhdItemKey(x) {
+  const k = lhdItemBase(x);
+  return k && x && typeof x === 'object' && typeof x.pk === 'string' && x.pk ? k + '#' + x.pk : k;
+}
+function lhdItemBase(x) {
   if (typeof x === 'string') return x;
   if (!x || typeof x !== 'object') return '';
   if (x.entity) return String(x.entity);
   if (x.pet) return 'pet:' + x.pet;
+  if (x.energy) return 'energy:' + x.energy;
   if (x.card && typeof x.card === 'object') return 'card:' + (x.card.type || '') + ':' + (x.card.title || x.card.entity || '');
   if (x.subtitle) return 'sub:' + x.subtitle;
   return 'n:' + (x.name || '') + '|' + (x.icon || '');
@@ -101,7 +112,8 @@ function lhdItemKey(x) {
 function lhdPhoneOrder(T, ord) {
   const secs = (T && T.sections) || [];
   const cols = (T && T.columns && T.columns.length) ? T.columns.length : 3, sp = (T && T.splits) || [];
-  const key = (s, i) => { const c = Math.max(0, Math.min(cols - 1, +s.col || 0)), n = parseInt(sp[c], 10) >= 1 && parseInt(sp[c], 10) <= 3 ? parseInt(sp[c], 10) : 1; return [c, Math.max(0, Math.min(n - 1, +s.sub || 0)), i]; };
+  const grid = T && T.layout === 'grid';   // serbest ızgara: okuma sırası (yukarıdan aşağı, soldan sağa)
+  const key = (s, i) => { if (grid) { const g = s.g || {}; return [g.y === undefined ? 999 : +g.y || 0, +g.x || 0, i]; } const c = Math.max(0, Math.min(cols - 1, +s.col || 0)), n = parseInt(sp[c], 10) >= 1 && parseInt(sp[c], 10) <= 3 ? parseInt(sp[c], 10) : 1; return [c, Math.max(0, Math.min(n - 1, +s.sub || 0)), i]; };
   const base = secs.map((s, i) => ({ s: s, k: key(s, i) })).sort((a, b) => (a.k[0] - b.k[0]) || (a.k[1] - b.k[1]) || (a.k[2] - b.k[2])).map((x) => x.s);
   return lhdOrderBy(base, ord, (s) => s.id);
 }
@@ -125,8 +137,8 @@ function lhdKinds(s) {
 // opts (Otomatik kur penceresi; verilmezse bugünkü otomatik düzen):
 //   areas: sekme olacak alanlar, bu sırayla (verilirse küçük oda ve 7 sekme sınırı yok)
 //   home: bütün evin özeti "Ev" sekmesi (varsayılan var), other: kalan cihazlar için "Diğer" sekmesi (varsayılan var)
-//   types: { lights, climate, vacuum, media, scenes, camera } hangi cihaz türleri girsin (varsayılan hepsi, kamera hariç;
-//          camera açıksa bütün kameralar en sonda ayrı "Kameralar" sekmesinde)
+//   types: { lights, climate, vacuum, media, scenes, camera, energy } hangi cihaz türleri girsin (varsayılan hepsi, kamera ve enerji hariç;
+//          camera açıksa bütün kameralar en sonda ayrı "Kameralar" sekmesinde, energy açıksa en sonda "Enerji" sekmesi)
 //   look: ışık bölümünün görünümü: 'tiles' (karo, varsayılan) | 'bar' (kaydırmalı çubuk) | 'phone' (telefonda çubuk)
 function buildDefaultTabs(hass, lang, opts) {
   opts = opts || {};
@@ -152,8 +164,9 @@ function buildDefaultTabs(hass, lang, opts) {
     // tarayıcı/tablet eklentilerinin her ekran için açtığı "ışık" ve "oynatıcı"lar (browser_mod) ev cihazı değil
     if (e && e.platform === 'browser_mod') return false;
     // şu an ulaşılamayan cihaz otomatik düzene girmez (bozuk ya da kaldırılmış cihazlar panoyu doldurmasın)
+    // sahnenin durumu son çalıştırıldığı an: hiç çalıştırılmamış sahne HA'da hep 'unknown' (bozuk değil)
     const st = S[id];
-    return !(st && (st.state === 'unavailable' || st.state === 'unknown'));
+    return !(st && (st.state === 'unavailable' || (st.state === 'unknown' && dom(id) !== 'scene')));
   };
   const lightLikeSwitch = (id) => {
     const a = attr(id);
@@ -170,7 +183,7 @@ function buildDefaultTabs(hass, lang, opts) {
   };
 
   // tüm varlıkları bir kez gez, türüne göre ayır
-  const lights = [], controls = [], medias = [], scenes = [], vacuums = [];
+  const lights = [], controls = [], medias = [], scenes = [], vacuums = [], covers = [];
   Object.keys(S).forEach((id) => {
     if (!usable(id)) return;
     const d = dom(id);
@@ -181,6 +194,7 @@ function buildDefaultTabs(hass, lang, opts) {
     else if (d === 'scene') { if (TY.scenes) scenes.push(id); }
     else if (d === 'script' && !scriptNeedsInput(id)) { if (TY.scenes) scenes.push(id); }   // parametre isteyen yardımcı betikler düğme olamaz
     else if (d === 'vacuum') { if (TY.vacuum) vacuums.push(id); }
+    else if (d === 'cover') { if (TY.lights) covers.push(id); }   // perdeler oda sekmesinde ışıkların arkasına (Ev sekmesine girmez)
   });
   const devOf = (id) => (ents[id] && ents[id].device_id) || null;
   const climateItem = (id) => lpClimateItem(hass, id);
@@ -202,7 +216,7 @@ function buildDefaultTabs(hass, lang, opts) {
   // sıra: ışık grupları önce, sonra normal ışıklar, en sonda durum ledi gibi görünenler (…_leds, …_switch_state)
   const lightRank = (id) => (Array.isArray(attr(id).entity_id) ? 0 : /_(leds|switch_state|status|status_led|indicator)$/.test(id) ? 2 : 1);
 
-  const byName = (a, b) => String(name(a)).localeCompare(String(name(b)), lang);
+  const byName = (a, b) => String(name(a)).localeCompare(String(name(b)), lang, { numeric: true });   // "Işık 2", "Işık 10"den önce
   const inArea = (list, aid) => list.filter((id) => areaOf(id) === aid).sort(byName);
   const lightsIn = (aid) => inArea(lightList, aid).sort((a, b) => (lightRank(a) - lightRank(b)) || byName(a, b));
 
@@ -254,20 +268,22 @@ function buildDefaultTabs(hass, lang, opts) {
 
   const tabs = [];
   const usedIds = { home: true, other: true };
-  if (opts.home !== false) tabs.push(tab({
+  // full: oda sekmesi yokken Ev evin tamamı (özet sınırları yok, perdeler ve bütün sahneler de girer)
+  const homeTab = (full) => tab({
     id: 'home', name: t(lang, 'home'), icon: 'mdi:home-outline',
-    lights: spread(lightList.filter((id) => lightRank(id) < 2), lightRank, 20),
-    scenes: (globalScenes.length ? globalScenes : scenes.slice().sort(byName)).slice(0, 6),
-    controls: spread(controls, null, 6),
-    vacuums: vacuums.slice().sort(byArea).slice(0, 3),
-    medias: medias.slice().sort(byArea).slice(0, 2),
+    lights: full ? spread(lightList, lightRank, Infinity).concat(covers.slice().sort(byArea)) : spread(lightList.filter((id) => lightRank(id) < 2), lightRank, 20),
+    scenes: full ? globalScenes.concat(scenes.filter((id) => areaOf(id)).sort(byArea)) : (globalScenes.length ? globalScenes : scenes.slice().sort(byName)).slice(0, 6),
+    controls: spread(controls, null, full ? Infinity : 6),
+    vacuums: vacuums.slice().sort(byArea).slice(0, full ? undefined : 3),
+    medias: medias.slice().sort(byArea).slice(0, full ? undefined : 2),
     lightTitle: t(lang, 'lights'), sceneTitle: t(lang, 'scenes'), controlTitle: t(lang, 'control')
-  }));
+  });
+  if (opts.home !== false) tabs.push(homeTab(false));
 
   const small = {};
   order.forEach((aid) => {
-    const L = lightsIn(aid), C = inArea(controls, aid), M = inArea(medias, aid), V = inArea(vacuums, aid);
-    if (!pick && !C.length && !M.length && !V.length && L.length < 3) { small[aid] = true; return; }
+    const L = lightsIn(aid), C = inArea(controls, aid), M = inArea(medias, aid), V = inArea(vacuums, aid), CV = inArea(covers, aid);
+    if (!pick && !C.length && !M.length && !V.length && L.length + CV.length < 3) { small[aid] = true; return; }
     if (tabs.length >= (pick ? 12 : 7)) { small[aid] = true; return; }   // Ev + 6 oda dolu: kalan odalar "Diğer"e (elle seçilince 12)
     const sc = inArea(scenes, aid);
     const ar = areas[aid];
@@ -277,25 +293,36 @@ function buildDefaultTabs(hass, lang, opts) {
     const id = usedIds[aid] ? 'a-' + aid : aid; usedIds[id] = true;
     tabs.push(tab({
       id: id, name: aname, icon: icon, area: aid,
-      lights: L.slice(0, 25), scenes: (sc.length ? sc : globalScenes).slice(0, 6), controls: C.slice(0, 4), vacuums: V.slice(0, 2), medias: M.slice(0, 3),
+      lights: L.concat(CV), scenes: sc.length ? sc : globalScenes.slice(0, 6), controls: C, vacuums: V, medias: M,
       lightTitle: t(lang, 'room_lights', { area: upper(lang, aname) }), sceneTitle: t(lang, 'shortcuts'), controlTitle: upper(lang, aname)
     }));
   });
 
-  if (opts.other !== false && tabs.length > (opts.home === false ? 0 : 1)) {
-    const rest = (id) => { const a = areaOf(id); return !a || small[a] || !areas[a] || (pick && pick.indexOf(a) < 0); };
-    const L = lightList.filter(rest).sort(byArea);
-    const C = controls.filter(rest).sort(byArea);
-    const M = medias.filter(rest).sort(byArea);
-    const V = vacuums.filter(rest).sort(byArea);
-    if (L.length || C.length || M.length || V.length) tabs.push(tab({
+  const rest = (id) => { const a = areaOf(id); return !a || small[a] || !areas[a] || (pick && pick.indexOf(a) < 0); };
+  const rooms = tabs.length - (opts.home === false ? 0 : 1);
+  // tek oda ve odasız/küçük odada cihaz yok: oda sekmesi Ev'in aynısı olurdu, açılmaz (elle seçilen alanlar hariç)
+  const same = !pick && rooms === 1 && ![lightList, covers, controls, medias, vacuums].some((l) => l.some(rest)) && !scenes.some((id) => areaOf(id) && rest(id));
+  if (opts.home !== false && (!rooms || same)) { tabs.length = 1; tabs[0] = homeTab(true); }   // oda sekmesi yok: Ev özet değil, evin tamamı
+  // başka hiçbir sekmeye girmemiş cihazlar (hiçbiri kaybolmasın diye "Diğer"e)
+  const placed = {};
+  tabs.forEach((T) => T.sections.forEach((s) => s.entities.forEach((e) => { const x = typeof e === 'string' ? e : (e.entity || (e.action && e.action.target)); if (x) placed[x] = true; })));
+  const left = (id) => rest(id) || !placed[id];
+  const lost = [lightList, covers, controls, medias, vacuums, scenes].some((l) => l.some((id) => !placed[id]));
+  if (opts.other !== false && (rooms || lost)) {
+    const L = lightList.filter(left).sort(byArea).concat(covers.filter(left).sort(byArea));
+    const C = controls.filter(left).sort(byArea);
+    const M = medias.filter(left).sort(byArea);
+    const V = vacuums.filter(left).sort(byArea);
+    const SC = globalScenes.concat(scenes.filter((id) => areaOf(id) && left(id)).sort(byArea));
+    if (L.length || C.length || M.length || V.length || lost) tabs.push(tab({
       id: 'other', name: t(lang, 'other'), icon: 'mdi:dots-horizontal-circle-outline',
-      lights: L.slice(0, 25), scenes: globalScenes.slice(0, 6), controls: C.slice(0, 4), vacuums: V.slice(0, 2), medias: M.slice(0, 3),
+      lights: L, scenes: SC, controls: C, vacuums: V, medias: M,
       lightTitle: t(lang, 'lights'), sceneTitle: t(lang, 'shortcuts'), controlTitle: t(lang, 'other_control')
     }));
   }
   const out = tabs.slice(0, pick ? 14 : 8);
   if (TY.camera) { const ct = lhdCameraTab(hass, lang, usedIds.cameras ? 'lhd-cameras' : 'cameras', usable, byArea); if (ct) out.push(ct); }
+  if (TY.energy) { const eid = lang === 'tr' ? 'enerji' : 'energy'; out.push(lhdEnergyTab(lang, out.some((x) => x.id === eid) ? 'lhd-' + eid : eid)); }
   return out;
 }
 
