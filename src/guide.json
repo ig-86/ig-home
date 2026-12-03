@@ -612,14 +612,14 @@
    "tr": [
     "Yönetim paneli",
     "Sol menüdeki **İsmet Home** (yalnız yöneticiler görür). Üstte sekmeler, solda canlı önizleme, sağda seçili sekmenin bölümleri.",
-    "Üst şeritte: Yıldız ver, Önerilen ürünler, Basit/Gelişmiş, Stil seç, Enerji, Ayarlar ve ⋯ (Rehber, Otomatik kur, Stil seç, Otomatik düzene dön). **Geri al** önizlemenin başlığında, ekran seçiminin yanında; Ctrl+Z de çalışır.",
+    "Üst şeritte: Yıldız ver, Basit/Gelişmiş, Stil seç, Enerji, Ayarlar ve ⋯ (Rehber, Otomatik kur, Stil seç, Otomatik düzene dön). **Geri al** önizlemenin başlığında, ekran seçiminin yanında; Ctrl+Z de çalışır.",
     "İlk değişiklikte otomatik düzen kaydedilir, sonra her şey buradan düzenlenir.",
     "**Basit** modda günlük düzen için gerekenler görünür; **Gelişmiş** ince ayarları da açar. Gelişmiş bir ayar kullanıldıysa basit modda da görünür; gizlendiği için hiçbir ayar kaybolmaz ya da değişmez. Karmaşık ayarların yanındaki **?** örnekle anlatır."
    ],
    "en": [
     "Admin panel",
     "**İsmet Home** in the sidebar (admins only). Tabs at the top, a live preview on the left, the selected tab's sections on the right.",
-    "The top bar has Star, Recommended, Simple/Advanced, Choose a style, Energy, Settings and ⋯ (Guide, Auto setup, Choose a style, Back to automatic layout). **Undo** is in the preview's header next to the screen choice; Ctrl+Z works too.",
+    "The top bar has Star, Simple/Advanced, Choose a style, Energy, Settings and ⋯ (Guide, Auto setup, Choose a style, Back to automatic layout). **Undo** is in the preview's header next to the screen choice; Ctrl+Z works too.",
     "Your first change saves the automatic layout; from then on everything is edited here.",
     "**Simple** mode shows what everyday layout needs; **Advanced** also opens the fine tuning. An advanced setting that is in use still shows in simple mode; nothing is lost or changed by being hidden. The **?** next to harder settings explains them with an example."
    ],
@@ -666,11 +666,6 @@
      "k": "starB",
      "tr": "Panoyu beğendiysen projenin GitHub sayfasını açar; hatırlatma ya da sayım yok.",
      "en": "If you like the dashboard, opens the project's GitHub page; no reminders or counting."
-    },
-    {
-     "k": "picksB",
-     "tr": "Önerilen ürünler penceresini açar (Daha fazlası → Önerilen ürünler).",
-     "en": "Opens the recommended products window (More → Recommended products)."
     }
    ]
   },
@@ -1715,7 +1710,7 @@
    "tr": [
     "Ayarlar",
     "Sağ üstteki **Ayarlar** evdeki bütün tabletlere uygulanır. En üstteki düğmelerle bölümlere atlanır: Sürüm, Pano, Görünüm, Ekran, Efektler, Anahtarlar (gelişmiş), Enerji, Yardım, Yedek.",
-    "**Pano:** dil, mevsim, Önerilen ürünler. **Görünüm:** Stil seç'e giden kart, simge stili, oda düğmeleri (gelişmiş), saatte parlaklık, HA teması. **Ekran:** üst bar ve yan menü (bkz. Tablette tam ekran), kanvas (gelişmiş).",
+    "**Pano:** dil, mevsim. **Görünüm:** Stil seç'e giden kart, simge stili, oda düğmeleri (gelişmiş), saatte parlaklık, HA teması. **Ekran:** üst bar ve yan menü (bkz. Tablette tam ekran), kanvas (gelişmiş).",
     "**Saat alanı:** saat, tarih ve hava durumu ayrı ayrı açılıp kapatılır. Hava durumu için bir Home Assistant kaynağı seç. Tarih, cihazın yerel saatine ve panonun diline göre gösterilir. Saat kapalı olsa da saatte parlaklık kaydırması çalışır.",
     "**Işık penceresi (gelişmiş):** bir ışığa basılı tutunca açılan penceredeki hazır beyaz tonları ve hazır renkler buradan değiştirilir. Beyaz tonunda Kelvin değerini yaz (1500 - 9000, en çok 6 düğme). Hazır renkte bir renge dokun; seçiciden ya da kodunu (#RRGGBB) yazarak değiştir, artı ile yenisini ekle (en çok 12). Varsayılana dön eski listeyi geri getirir.",
     "**Saatte parlaklık:** saatin olduğu alanı sağa sola kaydırınca o sekmenin odasında açık bütün ışıkların parlaklığı birlikte değişir; en sola çekince kapanırlar, hepsi kapalıyken kaydırınca en son kapatılanlar açılır. Telefonda ve dikey tablette sayfa adı ile saatin olduğu satır kaydırılır.",
@@ -1724,7 +1719,7 @@
    "en": [
     "Settings",
     "**Settings** at the top right apply to every tablet in the home. The buttons on top jump to a part: Version, Dashboard, Appearance, Screen, Effects, Switches (advanced), Energy, Help, Backup.",
-    "**Dashboard:** language, season, Recommended products. **Appearance:** a card that opens Choose a style, icon style, room buttons (advanced), brightness on the clock, HA theme. **Screen:** top bar and sidebar (see Full screen on a tablet), canvas (advanced).",
+    "**Dashboard:** language, season. **Appearance:** a card that opens Choose a style, icon style, room buttons (advanced), brightness on the clock, HA theme. **Screen:** top bar and sidebar (see Full screen on a tablet), canvas (advanced).",
     "**Clock area:** turn the clock, date and weather on or off separately. Choose a Home Assistant source for weather. The date follows the device’s local time and the dashboard language. Brightness swiping still works with the clock hidden.",
     "**Light window (advanced):** change the preset white tones and preset colors in the window that opens when you hold a light. For a white tone type the Kelvin value (1500 - 9000, up to 6 buttons). For a preset color tap it, then use the picker or type its code (#RRGGBB); add one with the plus (up to 12). Back to default restores the original list.",
     "**Brightness on the clock:** swipe the clock area left or right and every light that is on in that tab's room changes brightness together; all the way left turns them off, and swiping while all are off turns the last ones back on. On phones and upright tablets swipe the row with the page name and the clock.",
@@ -1755,15 +1750,6 @@
      ],
      "tr": "İklim bölümünde yazın klimalar, kışın petekler. Otomatik: Mayıs-Eylül yaz.",
      "en": "Air conditioners in summer, radiators in winter. Automatic: May to September is summer."
-    },
-    {
-     "k": "picksSet",
-     "v": [
-      "pkShow",
-      "pkHide"
-     ],
-     "tr": "Üst şeritteki Önerilen ürünler düğmesini gösterir ya da gizler.",
-     "en": "Shows or hides the Recommended button in the top bar."
     },
     {
      "k": "icStyle",
@@ -2007,78 +1993,6 @@
      ],
      "tr": "Yalnız sinyal veren röle bir lambaya bağlanır; açarken parlaklık ve kelvin verilebilir (Ayarlar, gelişmiş).",
      "en": "A signal-only relay is bound to a lamp; brightness and kelvin can be set for turning on (Settings, advanced)."
-    }
-   ]
-  },
-  {
-   "id": "picks",
-   "group": "more",
-   "tr": [
-    "Önerilen ürünler",
-    "Yönetim panelinin üst şeridindeki **Önerilen ürünler**: geliştiricinin kendi evinde kullandığı ve panelle denediği ürünler. Başlığın altında **Tanıtım** etiketi var.",
-    "Kategoriler, arama, bağlantı türü (Wi-Fi, Zigbee, Matter…) ve **Ölçümü hazır** süzgeci. Her kartta ne işe yaradığı, bağlantı türleri ve panelde gücünün hazır olup olmadığı yazar.",
-    "Mağaza düğmeleri ortaklık bağlantısıdır; fiyat değişmez. Telefon ve tablette ürün mağaza uygulamasında açılır. Bilgisayarda Amazon doğrudan açılır; Hepsiburada linki Home Assistant uygulaması üzerinden telefonuna bildirim olarak gider. Uygulama yoksa telefonla okutulacak kod ve **Bu bilgisayarda aç** çıkar.",
-    "Liste GitHub'dan güncellenir; yeni ürün için panel güncellemesi gerekmez. İstemezsen Ayarlar → Pano → Önerilen ürünler: Gizle."
-   ],
-   "en": [
-    "Recommended products",
-    "**Recommended** in the admin panel's top bar: products the developer uses at home and has tried with the dashboard. A **Promoted** label sits under the title.",
-    "Categories, search, connection type (Wi-Fi, Zigbee, Matter…) and a **Measurement ready** filter. Every card says what the product does, its connection types and whether the dashboard already knows its power.",
-    "Store buttons are affiliate links; the price does not change. On phones and tablets the product opens in the store's app. On a computer Amazon opens directly; a Hepsiburada link goes to your phone as a notification through the Home Assistant app. Without the app, a code to scan with the phone and **Open on this computer** show up.",
-    "The list updates from GitHub; new products need no dashboard update. If you do not want it: Settings → Dashboard → Recommended products: Hide."
-   ],
-   "opts": [
-    {
-     "l": {
-      "tr": "Kategori",
-      "en": "Category"
-     },
-     "v": [
-      "pkCat_all",
-      "pkCat_light",
-      "pkCat_plug",
-      "pkCat_switch",
-      "pkCat_remote",
-      "pkCat_sensor",
-      "pkCat_climate",
-      "pkCat_hub",
-      "pkCat_other"
-     ],
-     "tr": "Ürün kategorileri.",
-     "en": "Product categories."
-    },
-    {
-     "k": "pkReady",
-     "tr": "Yalnız panelde gücü hazır olanlar: ölçüm tablosu olan ya da gücünü kendisi ölçen ürünler.",
-     "en": "Only products whose power the dashboard already knows: a measured table or a device that measures itself."
-    },
-    {
-     "l": {
-      "tr": "Panelde güç",
-      "en": "Power on the dashboard"
-     },
-     "v": [
-      "pkE_lut",
-      "pkE_self",
-      "pkE_wait",
-      "pkE_none"
-     ],
-     "tr": "Kartta ürünün gücünün panelde nasıl bilindiği.",
-     "en": "On the card: how the dashboard knows the product's power."
-    },
-    {
-     "k": "pkSend",
-     "tr": "Bilgisayarda Hepsiburada linkini telefona bildirim olarak gönderir; birden çok telefonun varsa ilk seferde sorar.",
-     "en": "On a computer, sends the Hepsiburada link to your phone as a notification; with several phones it asks the first time."
-    },
-    {
-     "k": "picksSet",
-     "v": [
-      "pkShow",
-      "pkHide"
-     ],
-     "tr": "Ayarlar → Pano: üst şeritteki düğmeyi gösterir ya da gizler.",
-     "en": "Settings → Dashboard: shows or hides the button in the top bar."
     }
    ]
   },

@@ -1133,7 +1133,7 @@ class IsmetHomeAdmin extends HTMLElement {
   // ---- Rehber: panonun yapabildiklerini sırayla anlatan görselli pencere (src/guide.json) ----
   // Görseller kurulum dosyasında değil: bu sürümün GitHub etiketinden (docs/guide/<dil>/<id>.webp) yüklenir, yalnız rehber açıkken.
   // İnternet yoksa görselin yerine kısa bir not çıkar, yazı yine okunur.
-  // ---- Önerilen ürünler (src/picks.js) ----
+  // ---- Önerilen ürünler: İsmet Home'da kapalı (girişleri kaldırıldı, src/picks.js pakette yok); aşağıdaki kod çağrılmaz ----
   _pkOpen() { this._pk = this._pk || { cat: 'all', q: '', ready: false, proto: '', info: null, pop: null, toast: null }; this._pk.pop = null; this._pk.info = null; this._modal = 'picks'; this._menu = null; LHDPicks.load(() => { if (this._modal === 'picks') this._render(); else if (this.shadowRoot) this._render(); }); this._render(); }
   _pkL(o) { return o && typeof o === 'object' ? (o[this._lang === 'tr' ? 'tr' : 'en'] || o.en || o.tr || '') : (o || ''); }
   _pkList() {
@@ -1623,8 +1623,6 @@ class IsmetHomeAdmin extends HTMLElement {
       (this._isAuto() ? '<span class="badge" title="' + t('autoT') + '">' + t('auto') + '</span>' : '') + '<div class="grow"></div>' +
       // "Yıldız ver": yalnız GitHub bağlantısı (sayım, hatırlatma yok); dar ekranda yalnız simge
       '<a class="btn stb" href="' + LHD_REPO + '" target="_blank" rel="noopener" title="' + t('starT') + '" aria-label="' + t('starT') + '"><ha-icon class="s16" icon="mdi:star"></ha-icon><span class="l">' + t('starB') + '</span></a>' +
-      // Önerilen ürünler (src/picks.js): yıldızın yanında; Ayarlar → Pano'dan gizlenir
-      (this._settings().picks !== 'off' && LHDPicks.get().items.length ? '<button class="btn shb" data-a="picks" title="' + t('picksS') + '"><ha-icon class="s16" icon="mdi:shopping-outline"></ha-icon><span class="l">' + t('picksB') + '</span></button>' : '') +
       // v0.28.9: Basit / Gelişmiş'in yanındaki ? kalktı (ne olduğu anlaşılıyor); Geri al önizlemenin başlığına geçti
       '<div class="seg modeseg" title="' + t('modeT') + '"><button data-mode="simple"' + (this._adv() ? '' : ' class="on"') + '>' + t('modeSimple') + '</button><button data-mode="adv"' + (this._adv() ? ' class="on"' : '') + '>' + t('modeAdv') + '</button></div>' +
       '<button class="btn stl" data-a="stilsec" title="' + t('akSHint') + '"><ha-icon class="s16" icon="mdi:palette-outline"></ha-icon>' + t('akST') + '</button>' +   // stil seç göze çarpsın: ayarların yanında
@@ -3189,7 +3187,6 @@ class IsmetHomeAdmin extends HTMLElement {
     }
     if (md === 'news') return this._newsHtml();
     if (md === 'guide') return this._guideHtml();
-    if (md === 'picks') return this._pkHtml();
     if (md === 'item') return this._imHtml();
     if (md === 'cardpick') return this._cpHtml();
     if (md === 'cardedit') return this._ceHtml();
@@ -3211,7 +3208,6 @@ class IsmetHomeAdmin extends HTMLElement {
         '<div class="sh" data-sh="s_board">' + t('s_board') + '</div>' +
         '<div class="srow"><div class="t"><b>' + t('lang') + '</b></div>' + seg('language', s.language || 'auto', [['auto', this._t('lAuto')], ['tr', 'Türkçe'], ['en', 'English']]) + '</div>' +
         '<div class="srow" style="flex-wrap:wrap"><div class="t" style="flex:1 1 100%"><b>' + t('season') + '</b><span>' + t('seasonT') + '</span></div>' + seg('season', s.season || 'auto', [['auto', this._t('sAuto')], ['summer', this._t('sSum')], ['winter', this._t('sWin')]]) + '</div>' +
-        '<div class="srow"><div class="t"><b>' + t('picksSet') + '</b><span>' + t('picksSetT') + '</span></div>' + seg('picks', s.picks === 'off' ? 'off' : 'auto', [['auto', this._t('pkShow')], ['off', this._t('pkHide')]]) + '</div>' +
         '<div class="sh" data-sh="s_look">' + t('s_look') + '</div>' +
         // arka plan, ışık ve iklim görünümü, telefon ve efekt düğmesi Stil seç'te (önizlemeyle); burada yalnız oraya giden kart
         '<div class="srow stl"><div class="stli"><ha-icon icon="mdi:palette-outline"></ha-icon></div><div class="t"><b>' + t('akST') + '</b><span>' + t('stlT') + '</span></div><button class="btn pri" data-a="stilsec">' + t('stlGo') + '</button></div>' +
@@ -3580,7 +3576,6 @@ class IsmetHomeAdmin extends HTMLElement {
         const pi = g('[data-pkinfo]'); if (pi) { const id = pi.getAttribute('data-pkinfo'); P.info = P.info === id ? null : id; return this._render(); }
         if (g('[data-pkready]')) { P.ready = !P.ready; return this._render(); }
       }
-      if (act === 'picks') return this._pkOpen();
       const hadAsk = !!this._ask;
       if (act !== 'deltab' && act !== 'delsec' && act !== 'phresall' && act !== 'phresno' && this._ask) { this._ask = null; }
       const at = (el) => { const r = el.getBoundingClientRect(), rr = app.getBoundingClientRect(); return { x: Math.min(r.left - rr.left, rr.width - 260), y: r.bottom - rr.top + 6 }; };

@@ -208,7 +208,7 @@ Navigation, lights and the light window are in **Choose a style → Phone**; fra
 
 **İsmet Home** in the sidebar (admins only). Tabs at the top, a live preview on the left, the selected tab's sections on the right.
 
-The top bar has Star, Recommended, Simple/Advanced, Choose a style, Energy, Settings and ⋯ (Guide, Auto setup, Choose a style, Back to automatic layout). **Undo** is in the preview's header next to the screen choice; Ctrl+Z works too.
+The top bar has Star, Simple/Advanced, Choose a style, Energy, Settings and ⋯ (Guide, Auto setup, Choose a style, Back to automatic layout). **Undo** is in the preview's header next to the screen choice; Ctrl+Z works too.
 
 Your first change saves the automatic layout; from then on everything is edited here.
 
@@ -222,7 +222,6 @@ Your first change saves the automatic layout; from then on everything is edited 
 - **Editing** (Tablet · Phone): Whether changes go to the tablet or only to phones.
 - **Undo**: Every change can be undone: the button in the preview's header, the notice after a change, or Ctrl+Z.
 - **Star**: If you like the dashboard, opens the project's GitHub page; no reminders or counting.
-- **Recommended**: Opens the recommended products window (More → Recommended products).
 
 ### 12. Tabs
 
@@ -498,7 +497,7 @@ Everything you change says "phone only". A section's name, column and devices ar
 
 **Settings** at the top right apply to every tablet in the home. The buttons on top jump to a part: Version, Dashboard, Appearance, Screen, Effects, Switches (advanced), Energy, Help, Backup.
 
-**Dashboard:** language, season, Recommended products. **Appearance:** a card that opens Choose a style, icon style, room buttons (advanced), brightness on the clock, HA theme. **Screen:** top bar and sidebar (see Full screen on a tablet), canvas (advanced).
+**Dashboard:** language, season. **Appearance:** a card that opens Choose a style, icon style, room buttons (advanced), brightness on the clock, HA theme. **Screen:** top bar and sidebar (see Full screen on a tablet), canvas (advanced).
 
 **Clock area:** turn the clock, date and weather on or off separately. Choose a Home Assistant source for weather. The date follows the device’s local time and the dashboard language. Brightness swiping still works with the clock hidden.
 
@@ -513,7 +512,6 @@ Version and updates at the top: install a new version from here. **Backup** down
 - **Version and updates**: Installed version, What's new and updates; download a new version and restart HA from here.
 - **Language** (Automatic · Türkçe · English): The dashboard's language.
 - **Season** (Automatic · Summer · Winter): Air conditioners in summer, radiators in winter. Automatic: May to September is summer.
-- **Recommended products** (Show · Hide): Shows or hides the Recommended button in the top bar.
 - **Icon style** (Automatic · Colourful · Flat · Single colour): How icons are coloured.
 - **Light colour on lights**: In Single colour, a light that is on keeps its own colour.
 - **Align room buttons to a column**: (Advanced) Room buttons end at the chosen column's right edge and share the space evenly.
@@ -571,27 +569,7 @@ With the top bar hidden, on iPhone the dashboard starts below the clock and batt
 - **Backup control**: The second copy of a lamp that shows up twice; if it does not answer the command goes there and an orange dot appears.
 - **Wall switches** (Brightness % · Kelvin): A signal-only relay is bound to a lamp; brightness and kelvin can be set for turning on (Settings, advanced).
 
-### 26. Recommended products
-
-![Recommended products](guide/en/picks.webp)
-
-**Recommended** in the admin panel's top bar: products the developer uses at home and has tried with the dashboard. A **Promoted** label sits under the title.
-
-Categories, search, connection type (Wi-Fi, Zigbee, Matter…) and a **Measurement ready** filter. Every card says what the product does, its connection types and whether the dashboard already knows its power.
-
-Store buttons are affiliate links; the price does not change. On phones and tablets the product opens in the store's app. On a computer Amazon opens directly; a Hepsiburada link goes to your phone as a notification through the Home Assistant app. Without the app, a code to scan with the phone and **Open on this computer** show up.
-
-The list updates from GitHub; new products need no dashboard update. If you do not want it: Settings → Dashboard → Recommended products: Hide.
-
-**Options**
-
-- **Category** (All · Lights · Plugs and relays · Switches and panels · Remotes · Sensors · Climate · Network and hubs · Other): Product categories.
-- **Measurement ready**: Only products whose power the dashboard already knows: a measured table or a device that measures itself.
-- **Power on the dashboard** (Measured table ready · Measures itself · Being measured · No measuring needed): On the card: how the dashboard knows the product's power.
-- **Send to my phone**: On a computer, sends the Hepsiburada link to your phone as a notification; with several phones it asks the first time.
-- **Recommended products** (Show · Hide): Settings → Dashboard: shows or hides the button in the top bar.
-
-### 27. Tips
+### 26. Tips
 
 ![Tips](guide/en/tips.webp)
 

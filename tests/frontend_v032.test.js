@@ -7,7 +7,6 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const rd = (f) => fs.readFileSync(path.join(__dirname, '../src/' + f), 'utf8');
-const picks = JSON.parse(fs.readFileSync(path.join(__dirname, '../library/picks.json'), 'utf8'));
 
 // sahte bağlantı: get / set / subscribe; sunucudaki gibi sayaç tutar
 function server(data, withRevs) {
@@ -108,35 +107,4 @@ test('older integration: no counters, plain subscription, saves as before', asyn
   assert.deepStrictEqual(ST.data.settings, { a: 5 });
 });
 
-// ---- Önerilen ürünler: "ölçüm hazır" havuzdan ----
-function loadPicks(cache, fetchMap) {
-  const store = { v: cache ? JSON.stringify(cache) : null };
-  const ctx = { localStorage: { getItem: () => store.v, setItem: (k, v) => { store.v = v; } }, JSON: JSON, LHD_PICKS: picks, Date: Date, Promise: Promise,
-    fetch: (u) => Promise.resolve(fetchMap && fetchMap[u.indexOf('index.json') >= 0 ? 'ix' : 'pk'] ? { ok: true, json: () => Promise.resolve(fetchMap[u.indexOf('index.json') >= 0 ? 'ix' : 'pk']) } : { ok: false }) };
-  vm.createContext(ctx);
-  vm.runInContext(rd('picks.js') + '\nthis.P = { LHDPicks };', ctx);
-  return { P: ctx.P.LHDPicks, store: store };
-}
-test('a product whose model is in the pool shows as measured, whatever the list says', async () => {
-  const { P, store } = loadPicks(null, { ix: { v: 1, models: ['govee|h6046', 'x|y'] } });
-  const it = P.get().items.filter((x) => x.id === 'govee-h6046')[0];
-  assert.strictEqual(it.energy, 'wait');
-  assert.strictEqual(it.pool, 'govee|h6046');
-  assert.strictEqual(P.en(it), 'wait');                       // havuz listesi henüz gelmedi
-  let changed = 0;
-  P.load(() => { changed++; });
-  await tick(); await tick(); await tick();
-  assert.strictEqual(P.en(it), 'lut');
-  assert.strictEqual(changed, 1);
-  assert.deepStrictEqual(JSON.parse(store.v).p.sort(), ['govee|h6046', 'x|y']);
-  assert.strictEqual(P.en({ energy: 'self' }), 'self');
-  assert.strictEqual(P.en({ energy: 'bogus' }), 'none');
-  assert.strictEqual(P.en({ energy: 'wait', pool: 'toString' }), 'wait');   // nesnenin kendi özellikleri sayılmaz
-});
-test('the pool list is remembered between visits', () => {
-  const { P } = loadPicks({ t: Date.now(), d: picks, p: ['govee|h6046'] });
-  assert.strictEqual(P.en(P.get().items.filter((x) => x.id === 'govee-h6046')[0]), 'lut');
-});
-test('every pool key in the list has the pool key shape', () => {
-  picks.items.forEach((x) => { if (x.pool !== undefined) assert.ok(/^[a-z0-9]+\|[a-z0-9]+$/.test(x.pool), x.id); });
-});
+// İsmet Home: Önerilen ürünler (src/picks.js) kaldırıldı; onun testleri de.

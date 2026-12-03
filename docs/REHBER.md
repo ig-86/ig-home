@@ -208,7 +208,7 @@ Gezinme, ışıklar ve ışık penceresi **Stil seç → Telefon**'da; çerçeve
 
 Sol menüdeki **İsmet Home** (yalnız yöneticiler görür). Üstte sekmeler, solda canlı önizleme, sağda seçili sekmenin bölümleri.
 
-Üst şeritte: Yıldız ver, Önerilen ürünler, Basit/Gelişmiş, Stil seç, Enerji, Ayarlar ve ⋯ (Rehber, Otomatik kur, Stil seç, Otomatik düzene dön). **Geri al** önizlemenin başlığında, ekran seçiminin yanında; Ctrl+Z de çalışır.
+Üst şeritte: Yıldız ver, Basit/Gelişmiş, Stil seç, Enerji, Ayarlar ve ⋯ (Rehber, Otomatik kur, Stil seç, Otomatik düzene dön). **Geri al** önizlemenin başlığında, ekran seçiminin yanında; Ctrl+Z de çalışır.
 
 İlk değişiklikte otomatik düzen kaydedilir, sonra her şey buradan düzenlenir.
 
@@ -222,7 +222,6 @@ Sol menüdeki **İsmet Home** (yalnız yöneticiler görür). Üstte sekmeler, s
 - **Düzenlenen** (Tablet · Telefon): Değişikliklerin tablete mi yalnız telefona mı yazılacağı.
 - **Geri al**: Her değişiklik geri alınır: önizlemenin başlığındaki düğme, değişiklikten sonra çıkan bildirim ya da Ctrl+Z.
 - **Yıldız ver**: Panoyu beğendiysen projenin GitHub sayfasını açar; hatırlatma ya da sayım yok.
-- **Önerilen ürünler**: Önerilen ürünler penceresini açar (Daha fazlası → Önerilen ürünler).
 
 ### 12. Sekmeler
 
@@ -498,7 +497,7 @@ Değişen her yerde "telefona özel" yazar. Bölümün adı, kolonu ve içindeki
 
 Sağ üstteki **Ayarlar** evdeki bütün tabletlere uygulanır. En üstteki düğmelerle bölümlere atlanır: Sürüm, Pano, Görünüm, Ekran, Efektler, Anahtarlar (gelişmiş), Enerji, Yardım, Yedek.
 
-**Pano:** dil, mevsim, Önerilen ürünler. **Görünüm:** Stil seç'e giden kart, simge stili, oda düğmeleri (gelişmiş), saatte parlaklık, HA teması. **Ekran:** üst bar ve yan menü (bkz. Tablette tam ekran), kanvas (gelişmiş).
+**Pano:** dil, mevsim. **Görünüm:** Stil seç'e giden kart, simge stili, oda düğmeleri (gelişmiş), saatte parlaklık, HA teması. **Ekran:** üst bar ve yan menü (bkz. Tablette tam ekran), kanvas (gelişmiş).
 
 **Saat alanı:** saat, tarih ve hava durumu ayrı ayrı açılıp kapatılır. Hava durumu için bir Home Assistant kaynağı seç. Tarih, cihazın yerel saatine ve panonun diline göre gösterilir. Saat kapalı olsa da saatte parlaklık kaydırması çalışır.
 
@@ -513,7 +512,6 @@ En üstte sürüm ve güncelleme: yeni sürüm buradan kurulur. **Yedek** her ş
 - **Sürüm ve güncelleme**: Yüklü sürüm, Yenilikler ve güncelleme; yeni sürüm buradan indirilir ve HA yeniden başlatılır.
 - **Dil** (Otomatik · Türkçe · English): Panonun dili.
 - **Mevsim** (Otomatik · Yaz · Kış): İklim bölümünde yazın klimalar, kışın petekler. Otomatik: Mayıs-Eylül yaz.
-- **Önerilen ürünler** (Göster · Gizle): Üst şeritteki Önerilen ürünler düğmesini gösterir ya da gizler.
 - **Simge stili** (Otomatik · Renkli · Düz · Tek renk): Simgelerin renklendirilmesi.
 - **Işıkta ışığın rengi**: Tek renkte açık ışığın simgesi lambanın kendi renginde.
 - **Oda düğmelerini kolona hizala**: (Gelişmiş) Oda düğmeleri seçilen kolonun sağ kenarında biter, aradaki alanı eşit paylaşır.
@@ -571,27 +569,7 @@ Gizli yan menü bilgisayarda fare ekranın sol kenarına gidince açılır. Tele
 - **Yedek kontrol**: İki kez görünen lambanın ikinci kopyası; cevap gelmezse komut oradan gider, karoda turuncu nokta çıkar.
 - **Duvar anahtarları** (Parlaklık % · Kelvin): Yalnız sinyal veren röle bir lambaya bağlanır; açarken parlaklık ve kelvin verilebilir (Ayarlar, gelişmiş).
 
-### 26. Önerilen ürünler
-
-![Önerilen ürünler](guide/tr/picks.webp)
-
-Yönetim panelinin üst şeridindeki **Önerilen ürünler**: geliştiricinin kendi evinde kullandığı ve panelle denediği ürünler. Başlığın altında **Tanıtım** etiketi var.
-
-Kategoriler, arama, bağlantı türü (Wi-Fi, Zigbee, Matter…) ve **Ölçümü hazır** süzgeci. Her kartta ne işe yaradığı, bağlantı türleri ve panelde gücünün hazır olup olmadığı yazar.
-
-Mağaza düğmeleri ortaklık bağlantısıdır; fiyat değişmez. Telefon ve tablette ürün mağaza uygulamasında açılır. Bilgisayarda Amazon doğrudan açılır; Hepsiburada linki Home Assistant uygulaması üzerinden telefonuna bildirim olarak gider. Uygulama yoksa telefonla okutulacak kod ve **Bu bilgisayarda aç** çıkar.
-
-Liste GitHub'dan güncellenir; yeni ürün için panel güncellemesi gerekmez. İstemezsen Ayarlar → Pano → Önerilen ürünler: Gizle.
-
-**Seçenekler**
-
-- **Kategori** (Hepsi · Işıklar · Priz ve röle · Anahtar ve panel · Kumanda · Sensör · İklim · Ağ ve hub · Diğer): Ürün kategorileri.
-- **Ölçümü hazır**: Yalnız panelde gücü hazır olanlar: ölçüm tablosu olan ya da gücünü kendisi ölçen ürünler.
-- **Panelde güç** (Ölçüm tablosu hazır · Kendisi ölçüyor · Ölçülüyor · Ölçüm gerekmez): Kartta ürünün gücünün panelde nasıl bilindiği.
-- **Telefonuma gönder**: Bilgisayarda Hepsiburada linkini telefona bildirim olarak gönderir; birden çok telefonun varsa ilk seferde sorar.
-- **Önerilen ürünler** (Göster · Gizle): Ayarlar → Pano: üst şeritteki düğmeyi gösterir ya da gizler.
-
-### 27. İpuçları
+### 26. İpuçları
 
 ![İpuçları](guide/tr/tips.webp)
 
