@@ -99,6 +99,10 @@ ha-icon { --mdc-icon-size: 100%; display: inline-flex; width: 20px; height: 20px
   padding-bottom: 24px; margin-bottom: -1px; }
 .rb.add { background: none; border: 1px dashed var(--ln2); color: var(--mu); font-weight: 500; min-width: 0; }
 .rb.add:hover { color: var(--tx); }
+/* sekme ayarlarını gizle / göster oku (v1.3.1): sağ uçta, oda düğmeleri kaysa da görünür kalır */
+.rb.fold { min-width: 0; padding: 14px; margin-left: auto; position: sticky; right: 0; color: var(--mu); }
+.rb.fold:hover { color: var(--tx); }
+.rooms.fold .rb.on { border-radius: var(--r2); border-bottom-color: var(--acl); }
 .rpanel { position: relative; z-index: 1; background: var(--tint); border: 1px solid var(--acl); border-radius: var(--r2); padding: 12px; display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; }
 .rpanel.first { border-top-left-radius: 0; }
 
