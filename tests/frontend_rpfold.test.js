@@ -41,10 +41,10 @@ test('ok tıklanınca durum tersine döner ve panel yeniden çizilir', () => {
 });
 
 test('panel gizliyken çizilmez, oda düğmeleri kalır; ok yalnız sekme varken çıkar ve yönü duruma göre değişir', () => {
-  assert.ok(/const rpanel = rpF \? '' : phE \? rpanelPh : tab \?/.test(adm), 'tablet ve telefon paneli birlikte gizlenir');
-  assert.ok(/const rpF = !!tab && this\._rpFold\(\);/.test(adm));
+  assert.ok(/const rpanel = linked \|\| rpF \? '' : phE \? rpanelPh : tab \?/.test(adm), 'tablet ve telefon paneli birlikte gizlenir');
+  assert.ok(/const rpF = !!tab && !linked && this\._rpFold\(\);/.test(adm));
   const rooms = lineWith(/class="rb fold" data-a="rpfold"/);
-  assert.ok(rooms.trim().startsWith("(tab ? '<div class=\"rb fold\""), 'sekme yoksa ok yok');
+  assert.ok(rooms.trim().startsWith("(tab && !linked ? '<div class=\"rb fold\""), 'sekme yoksa ok yok');
   assert.ok(/mdi:chevron-' \+ \(rpF \? 'down' : 'up'\)/.test(rooms));
   assert.ok(/t\(rpF \? 'rpOpen' : 'rpFold'\)/.test(rooms));
   assert.ok(!/data-tab/.test(rooms), 'ok sekme seçmez');

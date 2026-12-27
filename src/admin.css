@@ -1,6 +1,6 @@
 /* ---- İsmet Home: yönetim paneli (sol menüdeki sayfa) ----
    Lemur ailesiyle aynı dil: Light Effect Card'ın kontrol paneliyle aynı renkler, köşeler, düğmeler. */
-:host { display: block; height: 100vh; height: 100dvh; font-family: var(--ismet-font, Archivo, var(--ha-font-family-body, system-ui), sans-serif); }
+:host { display: block; height: 100vh; height: 100dvh; font-family: var(--ismet-font, var(--ha-font-family-body, Roboto), system-ui, sans-serif); }
 * { box-sizing: border-box; }
 button, input, select { font-family: inherit; color: inherit; font-size: inherit; }
 button { cursor: pointer; }
@@ -19,6 +19,12 @@ ha-icon { --mdc-icon-size: 100%; display: inline-flex; width: 20px; height: 20px
 
 /* üst bar */
 .top { display: flex; align-items: center; gap: 10px; min-height: 60px; flex: none; }
+.profbar { display: flex; align-items: center; gap: 6px; min-width: 126px; max-width: 220px; }
+.profbar .inp { flex: 1 1 auto; width: auto; }
+.profbar .btn { flex: none; }
+.profacts { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.phban.proflink { flex-wrap: wrap; align-items: center; justify-content: space-between; margin: 8px 0 0; }
+.narrowv .top { flex-wrap: wrap; row-gap: 8px; }
 .lg { width: 30px; height: 30px; border-radius: 8px; background: linear-gradient(140deg, #F4B24A, #E2702C); display: grid; place-items: center; color: var(--actx); flex: none; }
 .lg ha-icon { width: 18px; height: 18px; }
 .top h1 { font-size: 16px; font-weight: 600; margin: 0 6px 0 2px; letter-spacing: -.01em; white-space: nowrap; }
@@ -221,6 +227,9 @@ select.inp { padding-right: 6px; }
 .plist { display: flex; flex-direction: column; gap: 4px; }
 .pg { font-size: 11.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--mu); margin: 10px 4px 2px; }
 .pi { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 12px; background: var(--s1); border: 1px solid transparent; cursor: pointer; user-select: none; }
+/* uzun listede (büyük ev, simge seti) ekran dışındaki satır hesaplanmaz; boy satırınkiyle aynı, görünüş değişmez */
+.pi { content-visibility: auto; contain-intrinsic-size: 1px 39.4px; }
+.icell { content-visibility: auto; contain-intrinsic-size: 1px 54.7px; }
 .pi:hover { background: var(--s2); }
 .pi.on { border-color: var(--acl); background: var(--tint); }
 .pi.dis { opacity: .45; cursor: default; }
@@ -327,12 +336,14 @@ label.btn { cursor: pointer; }
 .it .x[data-im]:hover { color: var(--tx, #fff); }
 .imdlg .seg { flex-wrap: wrap; } .imdlg .fld.nar2 { flex: 1 1 200px; }
 .clrf .seg { align-items: center; }
-.clrf input[type=color] { width: 40px; height: 28px; padding: 0; border: none; background: none; cursor: pointer; opacity: .45; }
+.clrf input[type=color] { width: 40px; height: 24px; margin-left: 4px; padding: 0; border: none; border-radius: 7px; overflow: hidden; background: none; cursor: pointer; opacity: .45; }
+.clrf input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+.clrf input[type=color]::-webkit-color-swatch { border: 0; border-radius: 7px; }
 .clrf input[type=color].set { opacity: 1; }
 .zones { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .zones input[type=color] { width: 36px; height: 30px; padding: 0; border: none; background: none; cursor: pointer; }
 .zones .inp { width: 70px; height: 30px; }
-.hsw { width: 22px; height: 22px; min-width: 0; padding: 0 !important; border-radius: 50% !important; border: 2px solid transparent !important; margin: 0 2px; }
+.seg button.hsw, .hsw { width: 22px; height: 22px; flex: none; min-width: 0; padding: 0 !important; border-radius: 50% !important; border: 2px solid transparent !important; margin: 0 2px; }
 .hsw.on { border-color: #fff !important; }
 .scrows { display: flex; flex-direction: column; gap: 6px; }
 .scr { display: flex; gap: 8px; align-items: center; }
@@ -442,6 +453,9 @@ label.btn { cursor: pointer; }
 .ako.on { border-color: var(--ac); background: var(--acs); box-shadow: inset 0 0 0 1px var(--ac); }
 .ako .akoi { width: 30px; height: 30px; margin-bottom: 4px; }
 .ako b { font-size: 15px; font-weight: 600; } .ako span { font-size: 12.5px; color: var(--mu); line-height: 1.3; }
+/* dört seçenek: geniş ekranda öteki kartlarla aynı boyda yan yana, darda 2×2 */
+.akgrid.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 1960px) { .akgrid.four { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } }
 .akgrid.rooms .ako { min-height: 64px; flex-direction: row; align-items: center; gap: 10px; }
 .akgrid.rooms .ako .akoi { margin: 0; }
 .akft { display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-top: 1px solid var(--ln); }
@@ -776,8 +790,12 @@ div.ensr:hover { background: var(--s1); }
 .vseg { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 6px; width: 100%; flex: 1 1 100%; }
 .vseg button { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 7px 6px 6px; border: 1px solid var(--ln2); background: var(--s2); border-radius: 10px; color: var(--tx2); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; min-width: 0; }
 .vseg button:hover { color: var(--tx); border-color: var(--ln3); }
+/* karo çizimi: dört seçenek, adı uzun olabilir; Yenilikler'deki kısa yol */
+.lvset .vseg { grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); }
+.lvgo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0 4px; }
+.lvgo .btn { margin-left: auto; }
 .vseg button.on { border-color: var(--ac); background: var(--acs); color: var(--tx); }
-.vseg button > span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vseg button > span { max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.2; overflow-wrap: break-word; text-align: center; }
 .vseg svg.th { width: 64px; height: 40px; display: block; flex: none; }
 .vseg .thh { width: 76px; height: 44px; flex: none; display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .thh b { display: flex; align-items: center; gap: 3px; min-width: 0; font-weight: 600; color: var(--tx2); background: rgba(255,255,255,.07); border-radius: 5px; position: relative; }
@@ -915,13 +933,22 @@ div.ensr:hover { background: var(--s1); }
 .dlg.dock .sjump { background: var(--s1); }
 /* v0.28.8 telefonda yönetim paneli bütün olarak kayar: sekme düzenleyici ekranın yarısını tutup altta 240 piksellik bir alan bırakıyordu */
 .narrowv { overflow-y: auto; }
-.narrowv > .ov { position: fixed; }   /* kaydırılmış sayfada açılan pencere ekranın üstünde kalmasın */
+.narrowv > .ov, .narrowv > .akw, .narrowv > .hlpov, .narrowv > .toast { position: fixed; }   /* kaydırılmış sayfada açılan pencere, yardım ve bildirim ekranın üstünde kalmasın */
 .narrowv .main { flex: none; overflow: visible; }
 /* v0.28.8 orta genişlikte (küçük tablet, dar pencere) üst şerit sığsın: Basit / Gelişmiş alt alta düşüyor, Ayarlar kesiliyordu */
 @media (max-width: 1100px) {
   .modeseg button { white-space: nowrap; }
   .top .badge { display: none; }
   .stb .l, .shb .l { display: none; } .stb, .shb { width: 34px; padding: 0; justify-content: center; }
+}
+/* v0.37 üst şeritte profil seçici (yalnız en az bir profil varken çizilir; şerit o zaman .hasprof alır): 1100-1400 px arasında
+   Basit / Gelişmiş alt alta düşüp şeridi taşırıyordu. Seçici varken anahtar daralmaz (seçici daralır), yıldız ve önerilen ürünler
+   bu genişliğe kadar yalnız simge, "Otomatik düzen" rozeti gizli. Profili olmayan kurulumda üst şerit 0.36 ile aynı kalır. */
+.top.hasprof .modeseg { flex: none; flex-wrap: nowrap; }
+.top.hasprof .modeseg button { white-space: nowrap; }
+@media (max-width: 1400px) {
+  .top.hasprof .badge { display: none; }
+  .top.hasprof .stb .l, .top.hasprof .shb .l { display: none; } .top.hasprof .stb, .top.hasprof .shb { width: 34px; padding: 0; justify-content: center; }
 }
 @media (min-width: 601px) and (max-width: 860px) { .top h1 { display: none; } }
 /* v0.28.8 ayarlarda açıklamalar iki satır; dokununca açılır */

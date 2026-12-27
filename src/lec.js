@@ -98,8 +98,8 @@ const LP_LECI = window.__ISMET_HD_LECI || (window.__ISMET_HD_LECI = { map: null,
 function lpLecIcons() {
   if (LP_LECI.map) return Promise.resolve(LP_LECI.map);
   if (!LP_LECI.loading) {
-    LP_LECI.loading = fetch('/ismet_home/lec-icons.json?v=' + LP_LECI_HASH).then((r) => (r.ok ? r.json() : {})).catch(() => ({})).then((m) => {
-      LP_LECI.map = lhdSafeIcons(m, /^[a-z0-9_-]{1,60}$/);   // yalnız temiz SVG'ler (src/safe.js)
+    LP_LECI.loading = lpIconFile('/ismet_home/lec-icons.json?v=' + LP_LECI_HASH, /^[a-z0-9_-]{1,60}$/).then((m) => {   // yalnız temiz SVG'ler (src/safe.js)
+      LP_LECI.map = m;
       LP_LECI.subs.slice().forEach((f) => { try { f(); } catch (e) {} });
       return LP_LECI.map;
     });

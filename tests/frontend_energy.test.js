@@ -11,13 +11,18 @@ const src = fs.readFileSync(path.join(__dirname, '../src/energy.js'), 'utf8') + 
 const SET = { s: {} };
 const ctx = {
   window: {}, SET: SET, STORE: { data: {} },
-  lpSettings: () => SET.s,
+  lpEnCv: () => false, lpSettings: () => SET.s,
   esc: (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]),
   upper: (lang, s) => String(s).toUpperCase(),
   pickLang: () => 'tr',
   localStorage: { _d: {}, getItem(k) { return this._d[k] === undefined ? null : this._d[k]; }, setItem(k, v) { this._d[k] = String(v); }, removeItem(k) { delete this._d[k]; } }
 };
 vm.createContext(ctx);
+// saat 20 Kasım 2026 12:00'den işler (testte de kaynakta da): yıl hesabının testleri ocaktan hazirana kadar düşerdi
+const CLOCK = (R, off) => class Date extends R { constructor(...a) { if (a.length) super(...a); else super(R.now() + off); } static now() { return R.now() + off; } };
+const OFF = new Date(2026, 10, 20, 12).getTime() - Date.now();
+vm.runInContext('Date = (' + CLOCK + ')(Date, ' + OFF + ');', ctx);
+global.Date = CLOCK(Date, OFF);
 vm.runInContext(src + '\nthis.E = { lpEnInside, lpEnModelLemur, LP_EN, LP_EN_TYPES, lpEnModel, lpEnPowOf, lpEnBin, lpEnCard, lpEnTotal, lpEnCatW, lpEnDemo, lpEnLim, lpEnWs, lpEnTileP, lpEnWSum, lhdEnergyTab, lpEnIds, lpEnPopHtml, lpEnMode, lpEnMonthCost, lpEnUnit, lpEnUntracked, lpEnYearLimit, lpEnYear, lpEnYtd, lpEnYearPlan, lpEnYtdInfo, lpEnPrev, lpEnLimitOf, lpEnMonthDays, lpEnBatGain, lpEnBand, lpEnMeter, lpEnMeterUnt, lpEnSunOn, lpEnBatOn, lpEnEstW, lpEnIsEst, lpEnModel: lpEnModel, STORE, lpEnFlowNow, lpEnTips, lpEnTipHide, lpEnSunE, lpEnDur, lrPow, lrCount, LP_EL_LOOKS, LP_EL, lpEnLook, lpElNames, lpEnIsLook, lpExCard, lpExPopHtml, LP_EX, LP_EX_CARDS, lpErCsv, lpEnCutStart, lpEnMergeStats, lpEnDayQ, lpEn5m, lpEnDayFrom };', ctx);
 const E = ctx.E;
 

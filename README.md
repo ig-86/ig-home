@@ -22,6 +22,9 @@ Home Assistant için hazır, tam ekran ev panosu ve yönetim paneli. Duvar table
 - **Telefonda kendi düzeni.** Altta kategoriler (Tümü, Işıklar, İklim, Senaryolar, Kameralar, Otomasyonlar, Diğer); her düğme gizlenebilir ve yeniden adlandırılabilir. İstediğin sekme telefonda kendi düğmesiyle ayrı sayfa olur.
 - **Sadece yönetici sekmeleri.** Bir sekme (ör. Otomasyonlar) yalnız yönetici olarak girenlere gösterilir.
 - **Kiosk modu.** Home Assistant'ın üst barı ve yan menüsü yalnız bu panoda gizlenir; yöneticiye sol altta küçük bir menü düğmesi çıkar.
+- **Canlı karolar (isteğe bağlı).** Cihazlar karoda çizimleriyle durur, yanınca ya da çalışınca canlanır; 230'dan fazla çizim. İklim, süpürge, medya ve enerji kartlarının da canlı hâli var. **Stil seç**'ten açılır.
+- **Pano profilleri.** Farklı ekranlar için kendi sekmeleri ve görünümü olan ayrı panolar.
+- **Enerji.** Cihaz, oda ve ev tüketimi, fiyat ve tarife, güneş ve batarya, raporlar; bulaşık, çamaşır ve kurutma makinesi takibi.
 - **Besleme kartı.** Kedi, köpek, balık... için besleme hatırlatıcısı: zamanında yeşil, gecikince kırmızı, istersen telefona bildirim.
 - **Yedek kontrol ve duvar anahtarları.** İki entegrasyonda görünen lambaya yedek yol seçilir; yalnız sinyal veren duvar rölesi bir lambaya bağlanır.
 - **Mevsime göre iklim.** Yazın klimalar, kışın petekler.
@@ -84,6 +87,9 @@ A ready-made, full-screen home dashboard and admin panel for Home Assistant, des
 - **Its own phone layout.** Categories at the bottom (All, Lights, Climate, Scenes, Cameras, Automations, Other); every button can be hidden or renamed. Any tab can become its own page with its own button on the phone.
 - **Admin-only tabs.** A tab (e.g. Automations) is shown only to people signed in as admin.
 - **Kiosk mode.** Home Assistant's top bar and sidebar are hidden on this dashboard only; admins get a small menu button at the bottom left.
+- **Live tiles (optional).** Devices are drawn on their tiles and come alive when they turn on or run; more than 230 drawings. Climate, vacuum, media and energy cards have a live version too. Switch them on under **Choose a style**.
+- **Dashboard profiles.** Separate dashboards for different screens, with their own tabs and look.
+- **Energy.** Device, room and home use, prices and tariffs, solar and battery, reports; dishwasher, washing machine and dryer tracking.
 - **Feeding card.** A feeding reminder for cats, dogs, fish...: green when on time, red when late, with an optional phone notification.
 - **Backup control and wall switches.** A light that shows up in two integrations gets a backup path; a wall relay that only sends a signal can be linked to a light.
 - **Climate by season.** Air conditioners in summer, radiators in winter.

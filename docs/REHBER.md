@@ -73,12 +73,12 @@ Senaryo düğmeleri bir betiği, sahneyi ya da otomasyonu tek dokunuşla çalı�
 
 Medya bölümünde TV ve hoparlörler; dokununca cihaz penceresi açılır.
 
-Süpürge kartı başlatır, duraklatır, istasyona gönderir. Stil seç'te **Halo** (büyük halkalı kartlar) ya da **Sade** (her cihaz tek satır, dokununca genişler) seçilir. Açık Sade satırda düğmeler büyük: süpürgede Başlat/Duraklat ve İstasyona dön, altında Durdur, Bul, Emiş; iklimde Güç, Mod, Fan, Salınım.
+Süpürge kartı başlatır, duraklatır, istasyona gönderir. Stil seç'te **Halo** (büyük halkalı kartlar) ya da **Sade** (her cihaz tek satır, dokununca genişler) ya da **Canlı** (solda cihazın kendisi canlanır) seçilir. Açık Sade satırda düğmeler büyük: süpürgede Başlat/Duraklat ve İstasyona dön, altında Durdur, Bul, Emiş; iklimde Güç, Mod, Fan, Salınım.
 
 **Seçenekler**
 
 - **Mevsim** (Otomatik · Yaz · Kış): İklim bölümünde yazın klimalar, kışın petekler. Otomatik: Mayıs-Eylül yaz (Ayarlar).
-- **İklim, süpürge ve değer kartları** (Halo · Sade): Halo büyük halkalı kartlar; Sade her cihazı tek satırda gösterir, dokununca genişler (Stil seç).
+- **İklim, süpürge ve değer kartları** (Halo · Sade · Canlı): Halo büyük halkalı kartlar; Sade her cihazı tek satırda gösterir, dokununca genişler; Canlı Halo boyundadır, cihazın kendisi canlanır (Stil seç).
 - **Tür** (Otomatik · Klima · Petek): İklim öğesinin türü (öğe ⚙).
 - **Sıcaklık sensörü**: Kartta gösterilecek oda sıcaklığı; boşsa cihazın kendi değeri.
 - **Nem sensörü**: Kartta gösterilecek nem.
@@ -216,14 +216,29 @@ Sol menüdeki **İsmet Home** (yalnız yöneticiler görür). Üstte sekmeler, s
 
 **Seçenekler**
 
-- **Basit**: Sekme adı, simgesi, alanı, kolon sayısı (boş kolonu kaldırma dahil); bölüm, cihaz, ad, simge, görünüm, dokununca; telefonda gezinme, ışıklar, çerçeveli/çerçevesiz, ışık penceresi, bölüm ve öğe gizleme, bölümün telefon görünümü (ikili sıra dahil), katlanır gruplar, oda düğmesini gizleme; Stil seç, simge stili, saatte parlaklığı açma ve telefonda kullanma, tema, üst bar ve yan menü.
-- **Gelişmiş**: Ayrıca: serbest ızgara, kolon içi sütunlar, odanın arka planı, öğe boyutu, renk, koşul, özel eylem ve kart ayarları, boş karo ve alt başlık; telefona özel oda adı ve simgesi, telefonda satırdaki karo, telefona özel simge stili, iklim kartı ve zemin; oda düğmelerini kolona hizalama ve boyutu; saatte parlaklığın kutu, simge ve hep göster seçenekleri; kanvas genişliği; duvar anahtarları; özel önizleme ekranı. Hiçbir ayar silinmez.
+- **Basit**: Sekme adı, simgesi, alanı, kolon sayısı (boş kolonu kaldırma dahil); bölüm, cihaz, ad, simge, görünüm, karo boyutu ve çizimi, dokununca; telefonda gezinme, ışıklar, çerçeveli/çerçevesiz, ışık penceresi, bölüm ve öğe gizleme, bölümün telefon görünümü (ikili sıra dahil), katlanır gruplar, oda düğmesini gizleme; Stil seç, simge stili, saatte parlaklığı açma ve telefonda kullanma, tema, üst bar ve yan menü.
+- **Gelişmiş**: Ayrıca: serbest ızgara, kolon içi sütunlar, odanın arka planı, simge ve yazı boyutu, renk, koşul, özel eylem ve kart ayarları, boş karo ve alt başlık; telefona özel oda adı ve simgesi, telefonda satırdaki karo, telefona özel simge stili, iklim kartı ve zemin; oda düğmelerini kolona hizalama ve boyutu; saatte parlaklığın kutu, simge ve hep göster seçenekleri; kanvas genişliği; duvar anahtarları; özel önizleme ekranı. Hiçbir ayar silinmez.
 - **Önizleme** (Tablet 16:10 · Tablet 4:3 · Geniş 16:9 · Büyük dikey · Telefon · Özel · Bu ekran): Önizleme ekranı. Büyük dikey, gerçek dikey tablet gibi telefon düzeninde çizilir. **Özel** (gelişmiş): cihazının çözünürlüğünü yaz, önizleme o oranla çizilir; tablette çözünürlük olduğu gibi (ör. 2560 × 1600), telefonda tarayıcının gördüğü genişlik (ör. 412 × 915). Değer bu tarayıcıda hatırlanır.
 - **Düzenlenen** (Tablet · Telefon): Değişikliklerin tablete mi yalnız telefona mı yazılacağı.
 - **Geri al**: Her değişiklik geri alınır: önizlemenin başlığındaki düğme, değişiklikten sonra çıkan bildirim ya da Ctrl+Z.
 - **Yıldız ver**: Panoyu beğendiysen projenin GitHub sayfasını açar; hatırlatma ya da sayım yok.
 
-### 12. Sekmeler
+### 12. Pano profilleri
+
+İlk profili **⋯** menüsündeki **Yeni profil…** ile oluştur; sonra üst bardaki profil seçicisinden bir profil aç. Profilin görünümünü ve ölçeğini değiştirirken önizleme de seçili profili gösterir.
+
+**Ana düzeni kopyala** bağımsız sekmeler ve telefon düzeni oluşturur. **Ana düzeni kullan** seçilirse sekme ve bölümler ana panoyla birlikte değişir. Bunları ayrı düzenlemek için **Düzeni ayır**'a dokun.
+
+Ayarlar'da **Profile özel ayarlar** bölümünden bir farkı silip ana değere dönebilirsin. **Profili yönet** menüsünden bu profile bağlı bir Home Assistant panosu oluşturabilirsin.
+
+Profil, panonun strateji yapılandırmasındaki `profile:` alanından seçilir ve aynı adla oluşturulan yeni bir profil silinen profilin kimliğini yeniden kullanırsa eski kimliğe bağlı panolar yeni profili gösterir.
+
+**Seçenekler**
+
+- **Yeni profil…** (Ana düzeni kopyala · Ana düzeni kullan): Yeni profilin düzenini seç.
+- **Bu profil için pano oluştur**: Profili Home Assistant kenar çubuğundan aç.
+
+### 13. Sekmeler
 
 ![Sekmeler](guide/tr/tabs.webp)
 
@@ -236,6 +251,7 @@ Sekmeler sürüklenerek sıralanır. Bir alana bağlı sekme, efekt ekranında v
 - **Sekme adı**: Oda düğmesindeki ad.
 - **Simge**: Oda düğmesinin simgesi.
 - **Alan**: Sekmenin odası: efekt ekranı ve saatte parlaklık bu odayı kullanır.
+- **Düğmenin çizimi**: Oda düğmeleri canlıyken üst şeritteki çizim; adından bulunur, buradan değiştirilir.
 - **Sıcaklık sensörü**: Oda düğmesinin sağ üst köşesinde küçük rozet olarak gösterilecek sıcaklık sensörü (ör. 24,8°). Gösterme seçeneği değeri gizler.
 - **Nem sensörü**: Oda düğmesinde sıcaklığın yanında gösterilecek nem sensörü (ör. %48). Telefonda yer açmak için yalnızca sıcaklık gösterilir.
 - **Varlık sensörü**: Varlık algılandığında oda düğmesinin simgesinin arkasında yavaşça nefes alan hafif bir hâle gösteren varlık veya hareket sensörü. Seçimlerde bu alandaki sensörler önce listelenir; başka bir alandan da seçebilirsin.
@@ -251,7 +267,7 @@ Sekmeler sürüklenerek sıralanır. Bir alana bağlı sekme, efekt ekranında v
 - **Sekme** (Boş sekme · Alandan sekme · Kameralar sekmesi · Enerji sekmesi): Yeni sekme.
 - **Sekmeyi sil**: Sekmeyi siler (önce sorar, geri alınabilir).
 
-### 13. Otomatik kur
+### 14. Otomatik kur
 
 ![Otomatik kur](guide/tr/autosetup.webp)
 
@@ -274,7 +290,7 @@ Sekmeler sürüklenerek sıralanır. Bir alana bağlı sekme, efekt ekranında v
 - **Işık efektleri** (Efektler açık · Efektler gizli): Efektler düğmesi (Light Effect Card kuruluysa).
 - **Uygula**: Mevcut sekmelerin yerine geçer; ayarlar kalır, geri al ile dönülür.
 
-### 14. Cihaz eklemek
+### 15. Cihaz eklemek
 
 ![Cihaz eklemek](guide/tr/add.webp)
 
@@ -294,7 +310,7 @@ Birden fazla cihaz tek seferde eklenir. Betik, sahne ve otomasyonlar renkli dü�
 - **Alt başlık**: (Gelişmiş) Bölümün içinde küçük bir ara başlık.
 - **Boş karo** (Boş karo · Boş düğme): (Gelişmiş) Yer tutan boş karo ya da düğme (sonra ⚙ ile eylem verilir).
 
-### 15. Öğe ayarları
+### 16. Öğe ayarları
 
 ![Öğe ayarları](guide/tr/item.webp)
 
@@ -310,11 +326,13 @@ Perdelerde tasarım, kameralarda yenileme sıklığı gibi türe özel ayarlar d
 - **Simge**: Panonun simge setinden ya da mdi:... adıyla.
 - **Açıkken simge** (Açıkken simge · Kapalıyken simge): Değer öğesinde açıkken ve kapalıyken ayrı simge (gelişmiş).
 - **Görünüm** (Karo · Düğme · Satır · Halo): Öğenin çizimi; türüne göre seçenekler değişir.
+- **Karo çizimi** (Panodaki gibi · Sade · Canlı simge · Sahne): Bu karonun çizimi panodakinden farklı olabilir. **Sahne** ve **Oda** kendiliğinden bulunur, listeden de seçilir. Klima, petek, süpürge ve oynatıcı da **Görünüm: Karo** ile karo olur.
+- **Oda düğmesinde sayılmasın**: Hiç kapatmadığın bir ışık (ör. TV eşitleme kutusu) oda düğmesini yanık göstermez; oda düğmeleri "Işığı yanan oda canlanır" iken görünür.
 - **Dokununca** (Cihaz penceresi · Aç / kapat · Servis çalıştır · Pencerede kart aç · Hiçbir şey · Gelişmiş (YAML)): Dokununca ne olsun.
 - **Basılı tutunca**: Basılı tutunca ne olsun; seçenekler aynı.
 - **Dokununca onay iste**: Önce "çalıştırılsın mı?" diye sorar; soru yazılabilir.
 
-### 16. Enerji sayfası
+### 17. Enerji sayfası
 
 ![Enerji sayfası](guide/tr/energy-settings.webp)
 
@@ -360,7 +378,7 @@ Perdelerde tasarım, kameralarda yenileme sıklığı gibi türe özel ayarlar d
 - **Tahmini değerleri ayır**: Görünüm ve veri: tahmini watt "~" ile ve morla.
 - **Ölçülmeyen karo**: Görünüm ve veri: ölçülmeyen pay kategori karolarında.
 
-### 17. Öğren
+### 18. Öğren
 
 ![Öğren](guide/tr/learn.webp)
 
@@ -389,7 +407,7 @@ TV, klima gibi durumu olan cihazlarda her durumun ortalaması sen cihazı kullan
 - **Şerit LED**: Şeritte uzunluk ve adaptör gücü; tablo uzunluğa göre uyarlanır, adaptör gücünü geçmez.
 - **Kaydet ve öğren**: Yeni cihaz eklerken öğrenmeyi hemen başlatır.
 
-### 18. Kartlar ve değerler
+### 19. Kartlar ve değerler
 
 ![Kartlar ve değerler](guide/tr/cards.webp)
 
@@ -409,7 +427,7 @@ Değer karoları simge, değer ve ad gösterir; çalışan zamanlayıcı geri sa
 - **Değere göre renk**: 4 sınır, 5 renk: değere göre çerçeve, değer ve simge rengi.
 - **Duruma göre renk**: Bir varlığın durumunu renge eşler; metin değerlerde de çalışır.
 
-### 19. Bölümler ve kolonlar
+### 20. Bölümler ve kolonlar
 
 ![Bölümler ve kolonlar](guide/tr/sections.webp)
 
@@ -428,7 +446,7 @@ Bölüm ayarında başlık, kolon, görünüm (karo, kaydırmalı), satırdaki k
 - **Aralık** (Otomatik · 0 · 6 · 12 · 18 · 24): Öğeler arası boşluk (piksel).
 - **Bölümü sil**: Bölümü siler (önce sorar, geri alınabilir).
 
-### 20. Simge seçici
+### 21. Simge seçici
 
 ![Simge seçici](guide/tr/icons.webp)
 
@@ -444,21 +462,28 @@ Simge alanlarının yanındaki düğme. Panonun renkli simge setinden seçilir; 
 - **Tüm simgeler**: Bütün set; arama Türkçe kelimeleri de tanır.
 - **Efekt simgeleri**: Light Effect Card kuruluysa onun efekt simgeleri.
 
-### 21. Stil seç
+### 22. Stil seç
 
 ![Stil seç](guide/tr/style.webp)
 
 Üst çubuktaki **Stil seç**. Solda önizleme, sağda büyük seçenekler; her seçim önizlemede anında görünür, **Uygula** hepsini birden kaydeder.
 
-**Tablet:** ışıklar karo ya da çubuk; iklim ve süpürge kartları Halo ya da Sade; ışığa basılı tutunca açılan pencere (seçince önizlemede denenir). **Telefon:** gezinme, ışıklar, ışık penceresi.
+**Karo çizimi:** karolar sade simge, canlı simge ya da cihazın ışığıyla aydınlanan küçük bir sahne olur. Senaryo düğmeleri, oda düğmeleri ve enerji kartları da ayrı ayrı canlı yapılabilir. Çizim cihazın simgesinden, adından ve modelinden kendiliğinden bulunur; yanlışsa öğenin ayarından değiştirilir.
+
+**Tablet:** ışıklar karo ya da çubuk; iklim ve süpürge kartları Halo, Sade ya da Canlı; ışığa basılı tutunca açılan pencere (seçince önizlemede denenir). **Telefon:** gezinme, ışıklar, ışık penceresi.
 
 **Arka plan:** 30 efekt renk, koyu, siyah, istediğin renk ya da kendi resmin.
 
 **Seçenekler**
 
 - **Benim evim** (Benim evim · Örnek ev): Önizlemede kendi panon ya da örnek ev.
+- **Karo çizimi** (Sade · Canlı simge · Büyük karoda sahne · Her karoda sahne): Karoların içi nasıl çizilsin; bölümde ve tek karoda ayrıca seçilebilir.
+- **Sahnenin biçimi** (Canlanan karo · Tam karo): Canlanan karo kapalıyken yalnız cihazı gösterir; Tam karo sahneyi hep gösterir.
+- **Senaryo düğmeleri** (Sade · Basınca canlanır · Son senaryo canlı kalır): Senaryo düğmesi basınca kısa süre canlanır ya da son senaryo, başka biri çalışana kadar canlı kalır.
+- **Oda düğmeleri** (Sade · Seçilen oda canlanır · Işığı yanan oda canlanır): Üst şeritte odanın çizimi: seçilen oda ya da içinde ışık açık olan her oda canlanır.
+- **Enerji kartları** (Standart · Canlı): Enerji kartlarında simge yerine cihazın çizimi; o an elektrik çeken aydınlanır.
 - **Karo** (Karo · Kaydırmalı): Tablette ışıklar.
-- **İklim, süpürge ve değer kartları** (Halo · Sade): Tablette iklim ve süpürge kartları.
+- **İklim, süpürge ve değer kartları** (Halo · Sade · Canlı): Tablette iklim ve süpürge kartları. Canlı: solda cihazın kendisi canlanır; medya oynatıcı, makine takibi ve Halo görünümlü değerler de aynı görünümde kart olur.
 - **Işığa basılı tutunca** (Işık penceresi · HA penceresi · Efekt ekranı): Işığa basılı tutunca açılan pencere; seçince önizlemede denenir.
 - **Gezinme** (Altta kategoriler · Altta odalar · Üstte odalar): Telefonda gezinme, ışıklar ve ışık penceresi.
 - **Arka plan** (Efekt · Koyu · Siyah · Renk · Resim): Pano zemini.
@@ -466,7 +491,7 @@ Simge alanlarının yanındaki düğme. Panonun renkli simge setinden seçilir; 
 - **Resim**: HA'nın www klasöründeki bir resim (/local/zemin.jpg) ya da bir internet adresi.
 - **Işık efektleri**: Efektler düğmesini açar ya da gizler; kurulu değilse kartı anlatır.
 
-### 22. Telefona özel düzen
+### 23. Telefona özel düzen
 
 ![Telefona özel düzen](guide/tr/phone-layout.webp)
 
@@ -491,13 +516,13 @@ Değişen her yerde "telefona özel" yazar. Bölümün adı, kolonu ve içindeki
 
 ## Daha fazlası
 
-### 23. Ayarlar
+### 24. Ayarlar
 
 ![Ayarlar](guide/tr/settings.webp)
 
 Sağ üstteki **Ayarlar** evdeki bütün tabletlere uygulanır. En üstteki düğmelerle bölümlere atlanır: Sürüm, Pano, Görünüm, Ekran, Efektler, Anahtarlar (gelişmiş), Enerji, Yardım, Yedek.
 
-**Pano:** dil, mevsim. **Görünüm:** Stil seç'e giden kart, simge stili, oda düğmeleri (gelişmiş), saatte parlaklık, HA teması. **Ekran:** üst bar ve yan menü (bkz. Tablette tam ekran), kanvas (gelişmiş).
+**Pano:** dil, mevsim. **Görünüm:** Stil seç'e giden kart, simge stili, karo çizimi, canlı senaryo ve oda düğmeleri, enerji kartları, bu ekrandaki çizimler, oda düğmelerinin yeri ve boyu (gelişmiş), saatte parlaklık, HA teması. **Ekran:** üst bar ve yan menü (bkz. Tablette tam ekran), kanvas (gelişmiş).
 
 **Saat alanı:** saat, tarih ve hava durumu ayrı ayrı açılıp kapatılır. Hava durumu için bir Home Assistant kaynağı seç. Tarih, cihazın yerel saatine ve panonun diline göre gösterilir. Saat kapalı olsa da saatte parlaklık kaydırması çalışır.
 
@@ -513,6 +538,7 @@ En üstte sürüm ve güncelleme: yeni sürüm buradan kurulur. **Yedek** her ş
 - **Dil** (Otomatik · Türkçe · English): Panonun dili.
 - **Mevsim** (Otomatik · Yaz · Kış): İklim bölümünde yazın klimalar, kışın petekler. Otomatik: Mayıs-Eylül yaz.
 - **Simge stili** (Otomatik · Renkli · Düz · Tek renk): Simgelerin renklendirilmesi.
+- **Bu ekranda** (Ortak ayar · En çok canlı simge · Sade): Yalnız bu cihazda geçerli: zayıf tablette daha hafif çizim. Yavaş ekranda pano kendiliğinden hafif çizime geçer.
 - **Işıkta ışığın rengi**: Tek renkte açık ışığın simgesi lambanın kendi renginde.
 - **Oda düğmelerini kolona hizala**: (Gelişmiş) Oda düğmeleri seçilen kolonun sağ kenarında biter, aradaki alanı eşit paylaşır.
 - **Oda düğmelerinin boyutu**: (Gelişmiş) Oda düğmelerinin genişliği ve yüksekliği (varsayılan 235 × 155).
@@ -532,7 +558,7 @@ En üstte sürüm ve güncelleme: yeni sürüm buradan kurulur. **Yedek** her ş
 - **Sorun bildir**: Sürüm ve cihaz bilgisiyle GitHub'da kayıt açar; oda, cihaz ya da kişi adı eklenmez.
 - **Yedeği indir** (Yedeği indir · Yedekten geri yükle): Sekmeler, bölümler, ayarlar ve hayvanlar tek dosyada; geri yüklemeden önce sorar.
 
-### 24. Tablette tam ekran
+### 25. Tablette tam ekran
 
 ![Tablette tam ekran](guide/tr/kiosk.webp)
 
@@ -549,7 +575,7 @@ Gizli yan menü bilgisayarda fare ekranın sol kenarına gidince açılır. Tele
 - **Üst barı gizle** (Gizleme · Telefon ve tablette · Her yerde): HA'nın başlık çubuğu.
 - **Yan menüyü gizle** (Gizleme · Telefon ve tablette · Her yerde): HA'nın sol menüsü; gizliyken kenardan kaydırınca açılır.
 
-### 25. Gelişmiş ayarlar
+### 26. Gelişmiş ayarlar
 
 ![Gelişmiş ayarlar](guide/tr/advanced.webp)
 
@@ -569,7 +595,7 @@ Gizli yan menü bilgisayarda fare ekranın sol kenarına gidince açılır. Tele
 - **Yedek kontrol**: İki kez görünen lambanın ikinci kopyası; cevap gelmezse komut oradan gider, karoda turuncu nokta çıkar.
 - **Duvar anahtarları** (Parlaklık % · Kelvin): Yalnız sinyal veren röle bir lambaya bağlanır; açarken parlaklık ve kelvin verilebilir (Ayarlar, gelişmiş).
 
-### 26. İpuçları
+### 27. İpuçları
 
 ![İpuçları](guide/tr/tips.webp)
 

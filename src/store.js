@@ -26,11 +26,24 @@ function lhdNewerUse(on, lang) {
   if (lang) LHD_NEWER.lang = lang;
   lhdNewerPaint();
 }
+// a, b'den eski mi: 0.36.0b8 < 0.36.0b9 < 0.36.0 (admin.js _updCheck ile aynı sıra)
+function lhdVerOlder(a, b) {
+  const num = (v) => { const m = /^(\d+)\.(\d+)\.(\d+)(?:b(\d+))?/.exec(String(v)) || []; return [+m[1] || 0, +m[2] || 0, +m[3] || 0, m[4] !== undefined ? +m[4] : Infinity]; };
+  const x = num(a), y = num(b);
+  for (let i = 0; i < 4; i++) if (x[i] !== y[i]) return x[i] < y[i];
+  return false;
+}
 function lhdVerCheck(conn) {
-  conn.sendMessagePromise({ type: 'ismet_home/info' }).then((info) => {
+  lhdRetryMsg(conn, { type: 'ismet_home/info' }).then((info) => {   // HA açılırken entegrasyon henüz yoksa yeniden dener
     const want = info && info.version;
+    if (want && LHD_NEWER.srv === undefined) LHD_NEWER.srv = want;   // sayfa açılırken sunucudaki sürüm
     if (!want || want === PANEL_VERSION || want === LHD_NEWER.v) return;
+    // yeni dosyalar indi ama HA henüz yeniden başlamadı: sayfa zaten yeni, yenilemek bir şeyi değiştirmez
+    if (want === LHD_NEWER.srv && lhdVerOlder(want, PANEL_VERSION)) return;
     LHD_NEWER.v = want; LHD_NEWER.hidden = false;
+    // https'te HA'nın servis çalışanı sayfayı önce kendi kopyasından verir, arkada tazeler: Yenile'ye ilk basışta eski sürüm
+    // yeniden geliyordu. Sayfa şimdiden bir kez istenir, kopya Yenile'ye basılana kadar tazelenir.
+    try { if (navigator.serviceWorker && navigator.serviceWorker.controller) fetch(location.pathname + location.search, { credentials: 'same-origin' }).catch(() => {}); } catch (e) { /* önemsiz */ }
     if (LHD_NEWER.el) { LHD_NEWER.el.remove(); LHD_NEWER.el = null; }
     lhdNewerPaint();
   }).catch(() => {});
@@ -59,9 +72,15 @@ const STORE = window.__ISMET_HOME_STORE || (window.__ISMET_HOME_STORE = {
         if (msg && msg.__part) {   // yalnız değişen anahtarlar
           if (!this.data) return;
           const P = msg.__part, R = lhdIsObj(msg.revs) ? msg.revs : {}, o = {};
-          let any = false;
+          let any = false, miss = false;
           Object.keys(P).forEach((k) => { if (this.pk[k]) return; o[k] = P[k]; any = true; });   // kendi kaydı süren anahtar: yankı ya da çakışma, sunucu karar verir
-          if (this.revs) Object.keys(R).forEach((k) => { if (!this.pk[k]) this.revs[k] = R[k]; });
+          if (this.revs) Object.keys(R).forEach((k) => {
+            if (this.pk[k]) return;
+            // bu ekrana hiç gelmemiş bir değişiklik: sayaç alınırsa eldeki eski veri güncel sanılır ve kayıtla geri yazılırdı
+            if (k !== 'season' && P[k] === undefined && R[k] !== (this.revs[k] || 0)) { miss = true; return; }
+            this.revs[k] = R[k];
+          });
+          if (miss) this.refresh(true);
           if (!any) return;
           if (o.settings !== undefined) this.ssn = this._ssnOf(o);
           this.data = Object.assign({}, this.data, o);
@@ -117,7 +136,7 @@ const STORE = window.__ISMET_HOME_STORE || (window.__ISMET_HOME_STORE = {
       return r;
     }, (e) => {
       done();
-      if (e && e.code === 'conflict') this.refresh();
+      if (e && e.code === 'conflict') e.fresh = this.refresh();   // yönetim paneli bildirimini bu çizimden sonra yineler
       // geri çevrilen kayıt sunucuda sayacı artırmadı: yereldeki artış geri alınır (arada başka kayıt gitmediyse)
       else if (this.revs && msg.rev !== undefined && this.revs[key] === msg.rev + 1) this.revs[key] = msg.rev;
       throw e;
@@ -143,14 +162,14 @@ const STORE = window.__ISMET_HOME_STORE || (window.__ISMET_HOME_STORE = {
       return r;
     }, (e) => {
       done();
-      if (e && e.code === 'conflict') this.refresh();
+      if (e && e.code === 'conflict') e.fresh = this.refresh();
       throw e;
     });
   },
   // sunucudaki güncel veriyi al (çakışmadan sonra): bütün ekranlar yeniden çizer
-  refresh() {
+  refresh(soft) {   // soft: kendi kaydımız sürüyorsa dokunma
     return lhdRetryMsg(this.conn, { type: 'ismet_home/get' }).then((n) => {
-      if (n) { this.data = n; this.ssn = this._ssnOf(n); this.revs = lhdIsObj(n.revs) ? Object.assign({}, n.revs) : null; this.subs.forEach((f) => f(n)); }
+      if (n && !(soft && this.pending)) { this.data = n; this.ssn = this._ssnOf(n); this.revs = lhdIsObj(n.revs) ? Object.assign({}, n.revs) : null; this.subs.forEach((f) => f(n)); }
       return n;
     }).catch(() => null);
   },
@@ -170,7 +189,105 @@ const STORE = window.__ISMET_HOME_STORE || (window.__ISMET_HOME_STORE = {
 });
 // Panonun ayarları. Otomatik kur önizlemesi (hayali ev) çizilirken kısa süre kendi seçimleriyle değiştirilir (LP_OVR.s)
 const LP_OVR = { s: null };
-function lpSettings() { return LP_OVR.s || (STORE.data && STORE.data.settings) || {}; }
+const LP_PROF = { id: null };
+const LP_PROF_KEYS = ['canvas', 'kiosk', 'bg', 'background', 'theme_name', 'icon_style', 'icon_tint', 'icon_tint_light', 'live_icons', 'scene_form', 'act_live', 'nav_live', 'en_live',
+  'climate_style', 'nav', 'header', 'bright', 'hold', 'lec_nav', 'lec_hold', 'lightpop', 'phone'];
+const lpProfHas = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+function lpProfile(data, id) {
+  const profiles = data && data.profiles;
+  if (typeof id !== 'string' || !/^[a-z0-9_-]{1,40}$/.test(id) || !lhdIsObj(profiles) || !lpProfHas(profiles, id)) return null;
+  const p = profiles[id];
+  return lhdIsObj(p) && typeof p.name === 'string' ? p : null;
+}
+function lpProfIds(data) { return Object.keys((data && data.profiles) || {}).filter((id) => lpProfile(data, id)); }
+const lpProfSubkeys = (k, v) => Object.keys(v).filter((x) => x !== '__proto__' && !(k === 'header' && x === 'weather_entity'));
+function lpProfMerge(base, over) {
+  if (!lhdIsObj(over)) return base;
+  let out = base;
+  LP_PROF_KEYS.forEach((k) => {
+    if (!lpProfHas(over, k)) return;
+    let v = over[k];
+    if (k !== 'phone' && lhdIsObj(v)) {
+      const keys = lpProfSubkeys(k, v);
+      if (!keys.length) return;
+      const o = lhdIsObj(base[k]) ? Object.assign({}, base[k]) : {};
+      keys.forEach((x) => { o[x] = v[x]; });
+      v = o;
+    }
+    if (out === base) out = Object.assign({}, base);
+    out[k] = v;
+  });
+  return out;
+}
+// Bağlı profilin telefon düzeni ana sekmelerle birlikte değişir.
+const LP_PROF_PHONE_LAYOUT = ['tabs', 'secs', 'order'];
+function lpProfPhoneStyle(phone) {
+  if (!lhdIsObj(phone) || !LP_PROF_PHONE_LAYOUT.some((k) => lpProfHas(phone, k))) return phone;
+  const style = Object.assign({}, phone);
+  LP_PROF_PHONE_LAYOUT.forEach((k) => { delete style[k]; });
+  return style;
+}
+let lpProfMemo = null;
+function lpProfSettings(data, id) {
+  const s = data && data.settings, p = data && data.profiles;
+  if (lpProfMemo && lpProfMemo.s === s && lpProfMemo.p === p && lpProfMemo.id === id) return lpProfMemo.v;
+  const profile = lpProfile(data, id), over = profile && profile.settings;
+  const v = lpProfMerge(s || {}, over);
+  if (lhdIsObj(over) && lpProfHas(over, 'phone') && !Array.isArray(profile.tabs)) {
+    const base = (s || {}).phone, phone = lpProfPhoneStyle(v.phone);
+    if (lhdIsObj(base) && LP_PROF_PHONE_LAYOUT.some((k) => lpProfHas(base, k))) {
+      v.phone = Object.assign({}, lhdIsObj(phone) ? phone : null);
+      LP_PROF_PHONE_LAYOUT.forEach((k) => { if (lpProfHas(base, k)) v.phone[k] = base[k]; });
+    } else v.phone = phone;
+  }
+  lpProfMemo = { s: s, p: p, id: id, v: v };
+  return v;
+}
+function lpProfTabs(data, id) {
+  const p = lpProfile(data, id);
+  return p && Array.isArray(p.tabs) ? p.tabs : (data && data.tabs) || null;
+}
+function lpProfOwnTabs(data, id) { const p = lpProfile(data, id); return !!p && Array.isArray(p.tabs); }
+
+// Ayarlar JSON olarak saklanır; nesnede anahtar sırası değişse de değer aynıdır.
+function lpProfEqual(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((k) => lpProfHas(b, k) && lpProfEqual(a[k], b[k]));
+}
+function lpProfSplit(base, merged, over, linked) {
+  const b = Object.assign({}, merged), o = {};
+  LP_PROF_KEYS.concat(['season']).forEach((k) => {
+    if (lpProfHas(base, k)) b[k] = base[k]; else delete b[k];
+    if (k === 'season' || !lpProfHas(merged, k)) return;
+    const v = merged[k], a = base[k];
+    if (k !== 'phone' && k !== 'bg' && lhdIsObj(v)) {   // zemin bütün saklanır: yalnız farkı saklanınca anada zemin türü değişince profilin zemini yanlış türle okunuyordu
+      const prev = lhdIsObj(a) ? a : {}, diff = {};
+      lpProfSubkeys(k, v).forEach((x) => { if (!lpProfEqual(v[x], prev[x])) diff[x] = v[x]; });
+      if (Object.keys(diff).length) o[k] = diff;
+      if (k === 'header' && v.weather_entity !== prev.weather_entity) {
+        b.header = Object.assign({}, prev);
+        if (lpProfHas(v, 'weather_entity')) b.header.weather_entity = v.weather_entity;
+        else delete b.header.weather_entity;
+      }
+    } else if (k === 'phone' && linked) {
+      const phone = lpProfPhoneStyle(v);
+      const prev = lpProfPhoneStyle(a);
+      if (!lpProfEqual(phone, prev === undefined ? {} : prev)) o.phone = phone;
+    } else if (!lpProfEqual(v, a)) o[k] = v;
+  });
+  return { base: lpProfEqual(b, base) ? base : b, over: lpProfEqual(o, over) ? over : o };
+}
+function lpAllTabs(data) {
+  const tabs = data && Array.isArray(data.tabs) ? data.tabs.slice() : [];
+  const profiles = data && data.profiles;
+  if (lhdIsObj(profiles)) Object.keys(profiles).forEach((id) => {
+    if (lpProfOwnTabs(data, id)) tabs.push.apply(tabs, profiles[id].tabs);
+  });
+  return tabs;
+}
+function lpSettings() { return LP_OVR.s || (STORE.data ? lpProfSettings(STORE.data, LP_PROF.id) : {}); }
 // Telefona özel görünüm (v0.22): settings.phone.style içindeki anahtarlar telefonda genel ayarların yerine geçer
 const LP_PH_STYLE = ['icon_style', 'icon_tint', 'icon_tint_light', 'climate_style', 'bg', 'background'];
 function lpPhoneMerge(s) {

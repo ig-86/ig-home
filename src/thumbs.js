@@ -66,6 +66,26 @@ function lhdThGrid(x, y, w, h) {
 }
 // "panelle aynı" seçeneğinin küçük resmi
 function lhdThSame() { return '<svg class="th" viewBox="0 0 64 40" aria-hidden="true"><rect x="12" y="6" width="40" height="28" rx="5" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="1.5" stroke-dasharray="3 3"/><path d="M25 17 h14 M25 23 h14" stroke="rgba(255,255,255,.55)" stroke-width="2.4" stroke-linecap="round"/></svg>'; }
+// karo çizimi seçeneklerinin küçük resmi: sade, canlı simge, büyük karoda sahne, her karoda sahne
+function lhdThLive(m) {
+  const box = (x, y, w, h, c) => '<rect x="' + (x + 0.5) + '" y="' + (y + 0.5) + '" width="' + (w - 1) + '" height="' + (h - 1) + '" rx="3.5" fill="' + (c ? '#0b0e15' : '#242a36') + '" stroke="' + (c || 'rgba(255,255,255,.14)') + '" stroke-width="1"/>';
+  const lamp = (x, y, lit) => box(x, y, 24, 20, lit ? '#FFC36B' : '') + (lit ? '<circle cx="' + (x + 12) + '" cy="' + (y + 9) + '" r="8" fill="#FFB454" fill-opacity=".28"/><path d="M' + (x + 12) + ' ' + (y + 1.6) + 'v2M' + (x + 4) + ' ' + (y + 9) + 'h2M' + (x + 18) + ' ' + (y + 9) + 'h2" stroke="#FFE3A6" stroke-width="1.2" stroke-linecap="round"/>' : '') +
+    '<path d="M' + (x + 12) + ' ' + (y + 5) + 'a4 4 0 0 1 2.2 7.4v2h-4.4v-2A4 4 0 0 1 ' + (x + 12) + ' ' + (y + 5) + 'Z" fill="' + (lit ? '#FFD88A' : '#7d8799') + '"/>';
+  const sofa = (x, y, w, h, c) => { const k = w / 40, p = (a, b) => (x + a * k).toFixed(1) + ' ' + (y + h - 30 * k + b * k).toFixed(1); return box(x, y, w, h, c) + '<path d="M' + p(15, 4) + 'L' + p(25, 4) + 'L' + p(35, 26) + 'L' + p(5, 26) + 'Z" fill="' + c + '" fill-opacity=".42"/><path d="M' + p(14, 3.4) + 'L' + p(26, 3.4) + '" stroke="#FFF1D0" stroke-width="' + (2 * k).toFixed(1) + '" stroke-linecap="round"/><path d="M' + p(10, 26) + 'L' + p(10, 19) + 'L' + p(13, 19) + 'L' + p(13, 15.5) + 'L' + p(27, 15.5) + 'L' + p(27, 19) + 'L' + p(30, 19) + 'L' + p(30, 26) + 'Z" fill="#1d2431" stroke="#FFF1D0" stroke-opacity=".75" stroke-width=".7"/>'; };
+  const g = (f) => [[2, 2], [28, 2], [54, 2], [2, 24], [28, 24], [54, 24]].map((p, i) => f(p[0], p[1], i)).join('');
+  const s = m === 'icons' ? g((x, y, i) => lamp(x, y, i % 2 === 0)) : m === 'scenes' ? sofa(2, 2, 50, 42, '#FFB454') + lamp(54, 2, true) + lamp(54, 24, false) : m === 'all' ? g((x, y, i) => sofa(x, y, 24, 20, ['#FFB454', '#A06BFF', '#4FA8FF', '#4FE0A5', '#FFB454', '#FF5FA8'][i])) : g((x, y) => lamp(x, y, false));
+  return '<svg class="th" style="width:80px;height:46px" viewBox="0 0 80 46" aria-hidden="true">' + s + '</svg>';
+}
+// sahne biçiminin küçük resmi: solda kapalı, sağda açık karo
+function lhdThForm(m) {
+  const box = (x, c, f) => '<rect x="' + (x + 0.5) + '" y="4.5" width="36" height="37" rx="6" fill="' + f + '" stroke="' + (c || 'rgba(255,255,255,.12)') + '"/>', ln = (x) => '<path d="M' + (x + 11) + ' 37h14" stroke="#c9ced8" stroke-width="1.6" stroke-linecap="round" stroke-opacity=".8"/>';
+  const lamp = (x, y, k, c) => '<g transform="translate(' + x + ' ' + y + ') scale(' + k + ')"><path d="M-7 0H7V2Q7 4 5 4H-5Q-7 4-7 2Z" fill="' + c + '"/>', off = (x) => lamp(x + 18.5, 15, 1.1, '#8b94a4') + '<path d="M0 7V10M-6 7L-8 10M6 7L8 10" stroke="#8b94a4" stroke-width="1.4" stroke-linecap="round"/></g>';
+  const room = (x, y, k, lit) => lamp(x, y, k, lit ? '#FFF1D0' : '#4a5364') + (lit ? '<path d="M-6 4H6L14 23H-14Z" fill="#FFB454" fill-opacity=".45"/>' : '') + '<path d="M-9 23V17H-6V14H6V17H9V23Z" fill="#1d2431" stroke="' + (lit ? '#FFE9C2' : '#4a5364') + '" stroke-width=".9"/></g>';
+  const O = '#FFB454', D = '#0b0e15';
+  const L = m === 'full' ? box(1, '', D) + room(19.5, 8, 1.1, false) : box(1, '', '#171b24') + off(1);
+  const R = box(43, O, D) + room(61.5, 8, 1.1, true);
+  return '<svg class="th" style="width:80px;height:46px" viewBox="0 0 80 46" aria-hidden="true">' + L + ln(1) + R + ln(43) + '</svg>';
+}
 // resimli seçim: attr(değer) düğmenin özniteliklerini verir; opts [değer, ad, ipucu?, hazır resim?]; hiç resim yoksa düz seçim
 function lhdSegX(attr, cur, opts, key) {
   const th = opts.map((o) => (o[3] !== undefined ? o[3] : (key ? lhdTh(key + ':' + o[0]) : '')));
@@ -84,6 +104,7 @@ function lhdThLook(kind, its) {
   else if (kind === 'phone') h = '<div class="ph3">' + [0, 1, 2].map((i) => '<b>' + g(i).ic + nm(g(i)) + '<s' + (i === 1 ? '' : ' class="on"') + '></s></b>').join('') + '</div>';
   else if (kind === 'itile') h = '<div class="it1"><b class="on">' + g(0).ic + nm(g(0)) + '</b></div>';
   else if (kind === 'ibutton') h = '<div class="ib1"><b class="on">' + g(0).ic + '</b>' + nm(g(0)) + '</div>';
+  else if (kind === 'icard') h = '<div class="ir1" style="height:auto;padding:7px 5px"><b>' + g(0).ic + nm(g(0)) + '</b></div>';
   else if (kind === 'irow') h = '<div class="ir1"><b>' + g(0).ic + nm(g(0)) + '<s class="on"></s></b></div>';
   else if (kind === 'ihalo') h = '<div class="ih1"><b>' + g(0).ic + '</b>' + nm(g(0)) + '</div>';
   return '<div class="thh">' + h + '</div>';

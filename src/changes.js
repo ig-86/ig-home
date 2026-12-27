@@ -2,6 +2,37 @@
 // En yeni sürüm en üstte; ilk kaydın sürümü paketin sürümüyle aynı olmalı, yoksa pencere çıkmaz. Satırlar kısa olsun,
 // ayrıntılar GitHub'daki sürüm notlarında. tr dışındaki diller en'e düşer.
 const LHD_CHANGES = [
+  { v: '1.4.0', go: 'live',
+    tr: [
+      'Yeni: canlı karolar. Işık, beyaz eşya, perde, robot ve öteki cihazlar karoda çizimleriyle durur; yanınca ya da çalışınca canlanır, ışığı kendi renginde düşer. Dört seçenek var: Sade, Canlı simge, Büyük karoda sahne, Her karoda sahne (Stil seç → Karo çizimi). Varsayılan Sade: seçmezsen panon bugünkü gibi kalır.',
+      '230\'dan fazla çizim var. Doğru olan simgeden, addan, odadan ya da cihazın modelinden (ör. Philips Hue, Govee) kendiliğinden bulunur; öğe ayarından değiştirebilirsin. Perdeler gerçek konumunda çizilir. Çizim bölümde ve tek karoda ayrıca seçilebilir.',
+      'Yeni: Canlı kontrol kartları (Stil seç → İklim, süpürge ve değer kartları → Canlı). Klima, petek, süpürge, medya oynatıcı, makine takibi ve değerler Halo kartının boyunda, solda cihazın çizimiyle. Değer kartının rengi değerin iyi mi kötü mü olduğunu gösterir (Konforlu, Havalandır, Zayıf...).',
+      'Yeni: canlanan senaryo ve oda düğmeleri. Senaryo düğmesi basınca canlanır ya da son senaryo canlı kalır; üst şeritte seçilen oda ya da ışığı yanan odalar canlanır (Ayarlar → Görünüm). "Her karoda sahne" seçiliyken kendiliğinden açıktır, istersen Sade yaparsın. Hiç kapatmadığın bir ışığı (ör. TV eşitleme kutusu) öğe ayarından "Oda düğmesinde sayılmasın" yapabilirsin.',
+      'Yeni: Enerji kartları için Standart / Canlı seçimi (Ayarlar → Görünüm). Canlı\'da simgelerin yerinde cihaz çizimleri durur, o an elektrik çeken aydınlanır. Sayılar ve düzen aynı kalır.',
+      'Yeni: pano profilleri. Farklı ekranlar için ayrı pano: kendi sekmeleri ve görünüm ayarları olur; enerji, evcil hayvanlar ve mevsim ortaktır. ⋯ menüsünden "Yeni profil…" ile başla, sonra "Bu profil için pano oluştur"a bas.',
+      'Zayıf tabletler: Ayarlar\'daki "Bu ekranda" seçimi yalnız o ekranda daha hafif çizim kullanır. Sahneler yavaş çalışırsa pano o ekranda kendiliğinden canlı simgeye geçer.',
+      'Klima, petek, süpürge ve medya oynatıcı artık karo da olabilir (öğe ayarı → Görünüm: Karo); klima, petek ve süpürgede dokununca kendi kartı pencerede açılır. Karo boyutu (2×1, 1×2, 2×2) Basit modda da seçilir.',
+      'Enerji: yılbaşı, ay sonu ve fatura dönemi toplamlarındaki hatalar düzeltildi. Süren saat de sayıldığı için "bugün" geriden gelmez. Home Assistant 2026.3 ve sonrasında, panoda ev sayacı seçiliyken Enerji ayarının kaydedilememesi düzeltildi.',
+      'Daha az yük: güç sensörleri geçmişe çok daha az kayıt yazar, açma ve kapama en geç 1 saniyede görünür. Büyük evlerde ve Home Assistant açılırken pano takılmaz.',
+      'Telefon: görünümü seçilmiş enerji kartları ve hava durumu kartı ekrana tam oturur; açılan katlanır gruptaki kartlar eksiksiz görünür; bölüm başlıkları ortada durur.',
+      'Makine takibi: Home Assistant açılırken biten programın bildirimi kaybolmaz; kapı bitişten hemen sonra açılınca "Bitti" takılı kalmaz; "Geçmişten öner" hızlandı.',
+      'Pano ve yönetim paneli: iki parmakla dokunmak iki komut göndermez; hata veren tek bir gömülü kart bütün panoyu durdurmaz; geri al, başka ekranda yapılan değişikliği silmez; "Kaydedildi" ancak kayıt kabul edilince çıkar.'
+    ],
+    en: [
+      'New: live tiles. Lights, appliances, covers, vacuums and other devices are drawn on their tiles and come alive when they turn on or run, with light in their own colour. There are four choices: Plain, Live icon, Scene on large tiles, Scene on every tile (Choose a style → Tile drawing). The default is Plain: unless you choose, your dashboard stays as it is.',
+      'There are more than 230 drawings. The right one is found from the icon, the name, the room or the model of the device (such as Philips Hue or Govee); you can change it in the item settings. Covers are drawn at their real position. The drawing can also be set per section and per tile.',
+      'New: Live control cards (Choose a style → Climate, vacuum and value cards → Live). Air conditioners, radiators, vacuums, media players, appliance tracking and values in the size of the Halo card, with a drawing of the device on the left. The colour of a value card tells whether the value is good or bad (Comfortable, Ventilate, Low...).',
+      'New: scenario and room buttons that come alive. A scenario button comes alive when pressed, or the last scenario stays alive; in the top bar the selected room or the rooms with a light on come alive (Settings → Appearance). They are on by themselves with "Scene on every tile"; set them to Plain if you prefer. A light you never turn off (such as a TV sync box) can be left out with "Do not count for the room button" in the item settings.',
+      'New: a Standard / Live choice for the energy cards (Settings → Appearance). With Live, drawings of the devices replace the icons and whatever is drawing power now lights up. The numbers and the layout stay the same.',
+      'New: dashboard profiles. A separate dashboard for different screens, with its own tabs and look; energy, pets and season stay shared. Start with "New profile…" in the ⋯ menu, then press "Create a dashboard for this profile".',
+      'Weak tablets: "On this screen" in Settings uses a lighter drawing on that screen only. If scenes run slowly, the dashboard switches to live icons on that screen by itself.',
+      'Air conditioners, radiators, vacuums and media players can be tiles too (item settings → Look: Tile); tapping a climate or vacuum tile opens its own card in a window. The tile size (2×1, 1×2, 2×2) can now be chosen in Simple mode.',
+      'Energy: wrong totals around New Year, at the end of a month and in the billing period are fixed. The running hour is counted, so "today" no longer lags behind. On Home Assistant 2026.3 and later the Energy settings could not be saved while a home meter was chosen on the dashboard; fixed.',
+      'Less load: the power sensors write far fewer rows to history, and turning on or off shows within 1 second. The dashboard no longer stutters in large homes or while Home Assistant is starting.',
+      'Phone: energy cards with a chosen look and the weather card fit the screen; cards inside an opened collapsible group show in full; section titles are centred.',
+      'Appliance tracking: the notification of a program that ends while Home Assistant is starting is not lost; "Finished" no longer gets stuck when the door is opened right after the end; "Suggest from history" is faster.',
+      'Dashboard and admin panel: a two-finger touch no longer sends two commands; one failing embedded card no longer stops the whole dashboard; undo no longer removes a change made on another screen; "Saved" appears only once the save is accepted.'
+    ] },
   { v: '1.3.1',
     tr: ['Sekme ayarlarını gizle: düzenlerken oda düğmelerinin sağ ucundaki ok sekme ayarları panelini kapatır, önizleme ve bölümler yukarı çıkar. Tekrar basınca açılır; seçim bu tarayıcıda hatırlanır.'],
     en: ['Hide tab settings: while editing, the arrow at the right end of the room buttons closes the tab settings panel so the preview and sections move up. Press it again to open; the choice is remembered in this browser.'] },
