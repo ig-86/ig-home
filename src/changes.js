@@ -2,6 +2,9 @@
 // En yeni sürüm en üstte; ilk kaydın sürümü paketin sürümüyle aynı olmalı, yoksa pencere çıkmaz. Satırlar kısa olsun,
 // ayrıntılar GitHub'daki sürüm notlarında. tr dışındaki diller en'e düşer.
 const LHD_CHANGES = [
+  { v: '1.4.1',
+    tr: ['Oda düğmeleri: "Işığı yanan oda canlanır" seçiliyken, ışık simgesi verilmiş anahtarlar (ör. duvar arkası röleler) da odayı canlandırır. Priz ve şalterler sayılmaz. Hep açık duran bir ışık anahtarını öğe ayarından "Oda düğmesinde sayılmasın" yapabilirsin.'],
+    en: ['Room buttons: with "Rooms with a light on", switches given a light icon (such as in-wall relays) bring the room alive too. Plugs and power switches do not count. A light switch that is always on can be set to "Do not count for the room button" in the item settings.'] },
   { v: '1.4.0', go: 'live',
     tr: [
       'Yeni: canlı karolar. Işık, beyaz eşya, perde, robot ve öteki cihazlar karoda çizimleriyle durur; yanınca ya da çalışınca canlanır, ışığı kendi renginde düşer. Dört seçenek var: Sade, Canlı simge, Büyük karoda sahne, Her karoda sahne (Stil seç → Karo çizimi). Varsayılan Sade: seçmezsen panon bugünkü gibi kalır.',

@@ -1070,8 +1070,8 @@
     },
     {
      "k": "nlL",
-     "tr": "Hiç kapatmadığın bir ışık (ör. TV eşitleme kutusu) oda düğmesini yanık göstermez; oda düğmeleri \"Işığı yanan oda canlanır\" iken görünür.",
-     "en": "A light you never turn off (such as a TV sync box) does not make the room button look lit; shown when room buttons are set to \"Rooms with a light on\"."
+     "tr": "Hiç kapatmadığın bir ışık ya da ışık simgeli anahtar (ör. TV eşitleme kutusu) oda düğmesini yanık göstermez; oda düğmeleri \"Işığı yanan oda canlanır\" iken görünür.",
+     "en": "A light, or a switch with a light icon, that you never turn off (such as a TV sync box) does not make the room button look lit; shown when room buttons are set to \"Rooms with a light on\"."
     },
     {
      "k": "tapL",

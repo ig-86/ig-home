@@ -327,7 +327,7 @@ Perdelerde tasarım, kameralarda yenileme sıklığı gibi türe özel ayarlar d
 - **Açıkken simge** (Açıkken simge · Kapalıyken simge): Değer öğesinde açıkken ve kapalıyken ayrı simge (gelişmiş).
 - **Görünüm** (Karo · Düğme · Satır · Halo): Öğenin çizimi; türüne göre seçenekler değişir.
 - **Karo çizimi** (Panodaki gibi · Sade · Canlı simge · Sahne): Bu karonun çizimi panodakinden farklı olabilir. **Sahne** ve **Oda** kendiliğinden bulunur, listeden de seçilir. Klima, petek, süpürge ve oynatıcı da **Görünüm: Karo** ile karo olur.
-- **Oda düğmesinde sayılmasın**: Hiç kapatmadığın bir ışık (ör. TV eşitleme kutusu) oda düğmesini yanık göstermez; oda düğmeleri "Işığı yanan oda canlanır" iken görünür.
+- **Oda düğmesinde sayılmasın**: Hiç kapatmadığın bir ışık ya da ışık simgeli anahtar (ör. TV eşitleme kutusu) oda düğmesini yanık göstermez; oda düğmeleri "Işığı yanan oda canlanır" iken görünür.
 - **Dokununca** (Cihaz penceresi · Aç / kapat · Servis çalıştır · Pencerede kart aç · Hiçbir şey · Gelişmiş (YAML)): Dokununca ne olsun.
 - **Basılı tutunca**: Basılı tutunca ne olsun; seçenekler aynı.
 - **Dokununca onay iste**: Önce "çalıştırılsın mı?" diye sorar; soru yazılabilir.

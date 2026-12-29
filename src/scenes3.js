@@ -126,6 +126,12 @@ function lpActAll(tabs, S) {
 }
 // canlı kalacak düğmenin anahtarı: en son çalışan senaryo; anlık bir işse ya da 12 saat geçtiyse hiçbiri
 function lpActCur(L, S) { let b = null, t = 0; L.forEach((o) => { const q = lpActWhen(o.it, S); if (q > t) { t = q; b = o; } }); return b && !b.once && Date.now() - t < 432e5 ? b.key : ''; }
+// ışık sayılan öğe: light.* ya da ışık simgesi verilmiş anahtar (duvar arkası röle HA'da switch.* olur); priz, şalter, vantilatör sayılmaz
+function lpNavLt(it, st) {
+  const e = typeof it === 'string' ? it : (it && it.entity) || '', d = String(e).split('.')[0]; if (d !== 'switch') return d === 'light';
+  const k = (it && it.icon) || (st && st.attributes && st.attributes.icon) || '', t = k ? lpScnType(k, d) : '';
+  return !!t && t === lpScnType(k, 'light') && lpLvIsLight(k, d);
+}
 // sekmedeki ışıklar (oda düğmesi ışığı yanınca canlansın diye)
-function lpTabLit(tab, S) { const L = []; const go = (s) => { (s.entities || []).forEach((x) => { const e = typeof x === 'string' ? x : x && x.entity; if (e && e.indexOf('light.') === 0 && L.indexOf(e) < 0 && !lpNoLit(typeof x === 'string' ? null : x, S && S[e])) L.push(e); if (x && x.entities) go(x); }); }; (tab.sections || []).forEach(go); return L; }
+function lpTabLit(tab, S) { const L = []; const go = (s) => { (s.entities || []).forEach((x) => { const e = typeof x === 'string' ? x : x && x.entity; if (e && L.indexOf(e) < 0 && lpNavLt(x, S && S[e]) && !lpNoLit(typeof x === 'string' ? null : x, S && S[e])) L.push(e); if (x && x.entities) go(x); }); }; (tab.sections || []).forEach(go); return L; }
 function lpNavType(x) { if (LP_SCN[x.scene]) return [x.scene, lpScnRoom(x.room, x.icon, [x.name])]; if (LP_SCN_ROOM[x.room]) return ['tavan', x.room]; return lpNavPick(x.name, x.icon); }

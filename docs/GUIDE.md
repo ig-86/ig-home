@@ -327,7 +327,7 @@ Type-specific settings live here too, such as the cover design or how often a ca
 - **Icon when on** (Icon when on · Icon when off): Separate icons for on and off on value items (advanced).
 - **Look** (Tile · Button · Row · Halo): How the item is drawn; the choices depend on its type.
 - **Tile drawing** (Same as dashboard · Plain · Live icon · Scene): The drawing of this tile can differ from the dashboard. **Scene** and **Room** are found automatically and can be picked from a list. Air conditioners, radiators, vacuums and media players also become tiles with **Look: Tile**.
-- **Do not count for the room button**: A light you never turn off (such as a TV sync box) does not make the room button look lit; shown when room buttons are set to "Rooms with a light on".
+- **Do not count for the room button**: A light, or a switch with a light icon, that you never turn off (such as a TV sync box) does not make the room button look lit; shown when room buttons are set to "Rooms with a light on".
 - **On tap** (More info · Toggle · Call a service · Open a card in a window · Nothing · Advanced (YAML)): What a tap does.
 - **On hold**: What a long press does; same choices.
 - **Ask before running**: Asks "run it?" first; the question can be written.

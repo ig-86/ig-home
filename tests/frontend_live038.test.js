@@ -230,6 +230,14 @@ test('hiç kapatılmayan ışık oda düğmesini yakmaz: eşitleme kutusu kendil
   assert.deepEqual(Array.from(L({ sections: [{ entities: ['light.a', { entity: 'light.sync_box_govee' }, { entity: 'light.b', nolit: true }, { entity: 'light.c' }] }] }, { 'light.sync_box_govee': { entity_id: 'light.sync_box_govee', attributes: {} } })), ['light.a', 'light.c']);
 });
 
+test('ışık simgeli anahtar (duvar arkası röle) oda düğmesini yakar; priz, şalter, zil, vantilatör yakmaz', () => {
+  const L = vm.runInContext('lpTabLit', ctx), tab = (e) => ({ sections: [{ entities: e }] });
+  const sw = (id, icon, o) => Object.assign({ entity: id, icon: icon }, o || {});
+  assert.deepEqual(Array.from(L(tab([sw('switch.a', 'mdi:lightbulb'), sw('switch.b', 'mdi:ceiling-light'), sw('switch.c', 'mdi:coach-lamp'), sw('switch.d', 'lhd:pendant-light-triple'), sw('switch.e', 'lhd:ceiling-main-and-backlight'), sw('switch.f', 'mdi:ceiling-light-multiple')]), {})), ['switch.a', 'switch.b', 'switch.c', 'switch.d', 'switch.e', 'switch.f']);
+  assert.deepEqual(Array.from(L(tab(['switch.playstation', sw('switch.a', 'mdi:toggle-switch'), sw('switch.b', 'lhd:pc-tower-white'), sw('switch.c', 'lhd:doorbell-chime'), sw('switch.d', 'mdi:light-switch'), sw('switch.e', 'mdi:ceiling-fan'), sw('switch.f', 'mdi:lightning-bolt'), sw('switch.g', 'mdi:power-socket-eu'), sw('sensor.h', 'mdi:lightbulb'), sw('switch.i', 'mdi:television')]), {})), []);
+  assert.deepEqual(Array.from(L(tab([sw('switch.a', 'mdi:ceiling-light', { nolit: true }), 'switch.b']), { 'switch.b': { entity_id: 'switch.b', attributes: { icon: 'mdi:lightbulb' } } })), ['switch.b']);   // hariç tutulan; simgesi HA'dan gelen
+});
+
 test('enerji kartlarının çizimi addan bulunur; ayar profilde de geçerli', () => {
   const f = vm.runInContext('lpEnScn', ctx);
   assert.equal(f('Işıklar', 'mdi:lightbulb'), 'ampul'); assert.equal(f('Bilgisayar ve TV', ''), 'ekran'); assert.equal(f('Alt Kat PC', ''), 'oyunpc'); assert.equal(f('Beyaz Eşyalar', ''), 'buzdolabi'); assert.equal(f('Klima ve Kombi', ''), 'kombi'); assert.equal(f('Altyapı', ''), 'modem'); assert.equal(f('Diğer', 'mdi:lightning-bolt'), 'priz');
